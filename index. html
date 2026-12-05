@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Hyper Blitz, Udaan Chaos, Code Yoddha &amp; Live AI Arcade</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap');
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+overflow: hidden;
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+background: #0f172a;
+user-select: none;
+-webkit-user-select: none;
+touch-action: manipulation;
+}
+.font-mono-code {
+font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#game-container {
+position: relative;
+width: 100%;
+height: 100%;
+display: flex;
+flex-direction: column;
+}
+#canvas-wrap {
+position: relative;
+flex: 1 1 auto;
+min-height: 165px;
+width: 100%;
+overflow: hidden;
+}
+canvas {
+display: block;
+width: 100%;
+height: 100%;
+}
+.glass-panel {
+background: rgba(15, 23, 42, 0.86);
+backdrop-filter: blur(10px);
+-webkit-backdrop-filter: blur(10px);
+border: 1px solid rgba(255, 255, 255, 0.14);
+}
+@keyframes pulseBanner {
+0%, 100% { transform: translate(-50%, 0) scale(1); }
+50% { transform: translate(-50%, 0) scale(1.06); }
+}
+.chaos-pulse {
+animation: pulseBanner 0.6s ease-in-out infinite;
+}
+</style>
+</head>
+<body class="text-white">
+<div id="game-container">
+<!-- Top HUD -->
+<div id="hud" class="pointer-events-none absolute top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+<div class="pointer-events-auto flex items-center gap-2 sm:gap-3">
+<div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-3 shadow-lg">
+<div>
+<div class="text-[10px] uppercase tracking-wider text-sky-300 font-semibold">Score</div>
+<div id="score-val" class="text-lg sm:text-xl font-black tabular-nums leading-tight">0</div>
+</div>
+<div class="h-6 w-px bg-white/15"></div>
+<div>
+<div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">Best</div>
+<div id="best-val" class="text-sm sm:text-base font-bold tabular-nums leading-tight text-amber-200">0</div>
+</div>
+<div id="combo-badge" class="hidden rounded-lg bg-gradient-to-r from-fuchsia-500 to-amber-500 px-2 py-0.5 text-xs font-black shadow">
+x2
+</div>
+</div>
+​<div id="hp-wrap" class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+<span class="text-xs font-semibold text-rose-300">HP</span>
+<div id="hp-hearts" class="flex items-center gap-1 text-sm sm:text-base">❤️❤️❤️</div>
+</div>
+​<div id="wave-pill" class="hidden glass-panel rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black text-amber-300 shadow-lg">
+⚔️ Wave 1/6
+</div>
+</div>
+​<div class="pointer-events-auto flex items-center gap-2">
+<div id="nitro-wrap" class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+<span class="text-[10px] uppercase tracking-wider text-cyan-300 font-bold">Nitro</span>
+<div class="w-16 sm:w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+<div id="nitro-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-75" style="width: 100%"></div>
+</div>
+</div>
+​<button id="live-ai-fab" type="button" title="Live AI Chat, Translator & Hint"
+class="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:brightness-110 active:scale-95 transition px-3 py-2 text-xs sm:text-sm font-black shadow-lg border border-white/25">
+🤖 Live AI
+</button>
+​<button id="mute-btn" type="button" title="Toggle Sound"
+class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold shadow-lg">
+🔊 Sound
+</button>
+<button id="pause-btn" type="button" title="Pause Game"
+class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold shadow-lg hidden">
+⏸ Pause
+</button>
+</div>
+</div>
+​<!-- Chaos Event Banner -->
+<div id="chaos-banner" class="hidden pointer-events-none absolute top-16 sm:top-20 left-1/2 z-20 chaos-pulse">
+<div class="rounded-full bg-gradient-to-r from-rose-600 via-amber-500 to-fuchsia-600 px-5 py-1.5 text-xs sm:text-sm font-black uppercase tracking-widest shadow-2xl border-2 border-white/40 whitespace-nowrap">
+⚡ CHAOS MODE: <span id="chaos-name">GRAVITY FLIP!</span>
+</div>
+</div>
+​<!-- Canvas Area -->
+<div id="canvas-wrap">
+<canvas id="game-canvas"></canvas>
+​<!-- On-Screen Touch / Mouse Action Controls (Udaan Chaos) -->
+<div id="touch-controls" class="hidden pointer-events-none absolute bottom-4 left-4 right-4 z-20 flex items-end justify-between">
+<div class="pointer-events-auto flex flex-col gap-2">
+<button id="btn-up" type="button"
+class="glass-panel active:bg-sky-500/40 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl font-black shadow-xl border border-white/25">
+▲
+</button>
+<button id="btn-down" type="button"
+class="glass-panel active:bg-sky-500/40 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl font-black shadow-xl border border-white/25">
+▼
+</button>
+</div>
+​<div class="pointer-events-auto flex items-center gap-2 sm:gap-3">
+<button id="btn-fire" type="button"
+class="rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 active:scale-95 transition px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-black shadow-xl border border-white/30">
+🌶️ FIRE
+</button>
+<button id="btn-nitro" type="button"
+class="rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 active:scale-95 transition px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-black shadow-xl border border-white/30">
+🔥 NITRO
+</button>
+</div>
+</div>
+</div>
+​<!-- Live AI Chat, Translator & Hint Floating Drawer -->
+<div id="live-ai-drawer" class="hidden absolute top-16 right-3 sm:right-4 z-40 w-[92vw] max-w-sm glass-panel rounded-2xl p-3.5 shadow-2xl border border-violet-400/40 flex flex-col gap-2.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5">
+<span class="text-base">🤖</span>
+<span class="text-xs sm:text-sm font-black text-violet-300">Live AI Buddy (Help & Translate)</span>
+</div>
+<button id="close-live-ai-btn" type="button" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2 py-1 text-xs font-bold">✕</button>
+</div>
+​<div id="live-ai-messages" class="max-h-40 overflow-y-auto rounded-xl bg-slate-950/90 border border-white/10 p-2.5 text-xs space-y-1.5 text-slate-200">
+<div><span class="font-bold text-violet-300">AI:</span> Namaste! Game ke beech kabhi bhi madad maangein, Hindi ko English mein translate karein, ya 💡 Hint lein!</div>
+</div>
+​<div class="flex flex-wrap gap-1.5">
+<button id="live-ai-hint-btn" type="button"
+class="rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition">
+💡 Live Hint
+</button>
+<button id="live-ai-trans-btn" type="button"
+class="rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 px-2.5 py-1 text-[11px] font-bold text-sky-200 transition">
+🌐 Translate to English
+</button>
+</div>
+​<div class="flex gap-1.5">
+<input id="live-ai-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="Hindi/Hinglish likhein ya sawaal poochein..."
+class="flex-1 rounded-xl bg-slate-900 border border-violet-500/40 focus:border-violet-400 focus:outline-none px-3 py-1.5 text-xs text-white placeholder-slate-400" />
+<button id="live-ai-send-btn" type="button"
+class="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-xs font-black">
+Send
+</button>
+</div>
+</div>
+​<!-- Plane Vocabulary Firing Bar -->
+<div id="plane-vocab-bar" class="hidden z-20 bg-slate-950/95 border-t border-white/15 px-3 py-2 sm:px-4 sm:py-2.5">
+<div class="max-w-4xl mx-auto flex flex-wrap items-center gap-2 sm:gap-3">
+<div class="flex items-center gap-2 bg-sky-500/15 border border-sky-400/30 rounded-xl px-3 py-1.5">
+<span class="text-[11px] uppercase font-bold text-sky-300">Vocab Shot:</span>
+<span id="plane-vocab-word" class="font-mono-code text-sm sm:text-base font-black text-amber-300 tracking-wider">SOAR</span>
+<span id="plane-vocab-meaning" class="text-xs text-slate-300">(ऊँचा उड़ना)</span>
+</div>
+<input id="plane-vocab-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="Word type karein -> Triple Super Shot chalega!"
+class="font-mono-code flex-1 min-w-[180px] rounded-xl bg-slate-900 border border-sky-500/40 focus:border-sky-400 focus:outline-none px-3 py-1.5 text-sm text-emerald-300 placeholder-slate-500" />
+<button id="plane-vocab-btn" type="button"
+class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-95 transition px-4 py-1.5 text-xs sm:text-sm font-black shadow border border-white/20">
+🚀 FIRE WORD
+</button>
+</div>
+</div>
+​<!-- Code Yoddha & PDF Quiz Console -->
+<div id="code-console" class="hidden z-20 bg-slate-950 border-t border-white/15 p-3 sm:p-4 max-h-[52vh] overflow-y-auto">
+<div class="max-w-4xl mx-auto flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span id="console-badge" class="rounded-md bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[11px] font-bold text-amber-300 uppercase">Mission</span>
+<span id="code-prompt" class="text-xs sm:text-sm font-semibold text-slate-100">Activate your shield!</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button id="ai-guide-btn" type="button"
+class="rounded-lg bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/40 px-2.5 py-1 text-xs font-bold text-violet-200 transition">
+🤖 AI Guru
+</button>
+<button id="hint-btn" type="button"
+class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 px-2.5 py-1 text-xs font-semibold text-sky-300 transition">
+💡 Hint
+</button>
+<span id="timer-badge" class="rounded-lg bg-rose-500/20 border border-rose-400/30 px-2.5 py-1 text-xs font-bold text-rose-300 tabular-nums">
+⏱ 24s
+</span>
+</div>
+</div>
+​<div id="ai-assistant-box" class="hidden rounded-xl bg-violet-950/60 border border-violet-400/35 px-3 py-2 text-xs text-violet-100 space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="font-bold text-violet-300">🤖 AI Assistant:</span>
+<button id="learn-more-btn" type="button"
+class="rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200 transition">
+📚 Learn More (+30 Pts & +1 ❤️)
+</button>
+</div>
+<div id="ai-assistant-text" class="leading-relaxed text-slate-200"></div>
+<div id="ai-deep-dive" class="hidden rounded-lg bg-slate-900/80 border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200"></div>
+</div>
+​<div id="hint-box" class="hidden rounded-lg bg-sky-950/60 border border-sky-400/30 px-3 py-1.5 text-xs text-sky-200 font-mono-code">Hint: ...</div>
+​<div class="flex flex-col sm:flex-row gap-2">
+<input id="code-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="Yahan answer / code likhein aur Enter dabaiye..."
+class="font-mono-code flex-1 rounded-xl bg-slate-900 border border-cyan-500/40 focus:border-cyan-400 focus:outline-none px-3.5 py-2 text-sm text-emerald-300 placeholder-slate-500 shadow-inner" />
+<button id="run-code-btn" type="button"
+class="rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-600 hover:brightness-110 active:scale-95 transition px-5 py-2 text-sm font-black shadow-lg border border-white/20 whitespace-nowrap">
+⚡ RUN CODE
+</button>
+</div>
+​<div id="code-feedback" class="text-xs font-medium text-slate-400 min-h-[18px]">
+Sahi jawab/code likhne par Yoddha dushman ko maarkar aage badhega!
+</div>
+</div>
+</div>
+​<!-- Fighter Runner Typing Bar -->
+<div id="runner-console" class="hidden z-20 bg-slate-950 border-t border-white/15 p-3 sm:p-4">
+<div class="max-w-4xl mx-auto flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+<span class="font-bold text-amber-300">🏃‍♂️ Dushman yoddhaon ke upar likha WORD type karke unhe harayein!</span>
+<span id="runner-defeated" class="font-bold text-emerald-300">Defeated: 0</span>
+</div>
+<div class="flex gap-2">
+<input id="runner-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="Yoddha ke upar likha word type karein (e.g. STRIKE)..."
+class="font-mono-code flex-1 rounded-xl bg-slate-900 border border-amber-500/40 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-amber-300 placeholder-slate-500 uppercase" />
+<button id="runner-jump-btn" type="button"
+class="rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:brightness-110 active:scale-95 transition px-4 py-2.5 text-xs sm:text-sm font-black shadow-lg border border-white/20">
+⬆️ JUMP
+</button>
+</div>
+</div>
+</div>
+​<!-- Electro Lab Top Bar + Side Controls -->
+<div id="electro-console" class="hidden pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-2 sm:p-3">
+<!-- Top Bar (under HUD) -->
+<div class="pointer-events-auto mt-14 sm:mt-16 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+<div class="flex flex-wrap items-center gap-1.5">
+<span id="electro-level-badge" class="rounded-lg bg-amber-500/20 border border-amber-400/40 px-2.5 py-1 text-xs font-black text-amber-300">
+🏆 Level 1: Beginner
+</span>
+<button type="button" data-cat="COMPUTER" class="electro-cat rounded-lg bg-sky-600 text-white px-2.5 py-1 text-xs font-bold transition">💻 Computer</button>
+<button type="button" data-cat="MOBILE" class="electro-cat rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold transition">📱 Mobile</button>
+<button type="button" data-cat="SOFTWARE" class="electro-cat rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold transition">💿 Software/BIOS</button>
+</div>
+<div class="flex items-center gap-1.5">
+<span id="electro-status-badge" class="rounded-lg bg-slate-900 border border-white/15 px-2.5 py-1 text-xs font-bold text-amber-300">0/5 Connected</span>
+<button id="open-fab-btn" type="button"
+class="rounded-lg bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 px-2.5 py-1 text-xs font-black shadow border border-white/20">
+🔬 Sand-to-Chip & Material Guide
+</button>
+<button id="electro-next-lvl-btn" type="button"
+class="hidden rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 px-2.5 py-1 text-xs font-black shadow border border-white/20">
+⏭️ Next AI Level
+</button>
+</div>
+</div>
+​<!-- Bottom/Side Docked Controls -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2">
+<!-- AI Hardware Mentor Pill -->
+<div id="electro-ai-box" class="pointer-events-auto glass-panel rounded-2xl px-3 py-2 text-xs max-w-md shadow-xl border border-indigo-400/40">
+<span class="font-black text-indigo-300">🤖 AI Hardware Mentor:</span>
+<span id="electro-ai-msg" class="text-slate-100 ml-1">Level 1 Mission: Sabhi 5 parts ko 3D Motherboard par lagayein aur Power ON karein!</span>
+</div>
+​<!-- Right Side Control Bar -->
+<div class="pointer-events-auto glass-panel rounded-2xl p-2.5 w-full sm:w-72 flex flex-col gap-2 shadow-2xl border border-white/20 max-h-[48vh] overflow-y-auto">
+<div>
+<div class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">🔌 3D Parts (Select -> Click Board)</div>
+<div class="flex flex-wrap gap-1" id="electro-parts-tray"></div>
+</div>
+​<div>
+<div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">🛠️ Reality Tools</div>
+<div class="grid grid-cols-2 gap-1" id="electro-tools-tray">
+<button type="button" data-tool="MULTIMETER" class="electro-tool rounded-lg bg-slate-800 hover:bg-emerald-700/60 border border-white/15 px-2 py-1 text-[11px] font-bold transition">🔍 Multimeter</button>
+<button type="button" data-tool="SCREWDRIVER" class="electro-tool rounded-lg bg-slate-800 hover:bg-emerald-700/60 border border-white/15 px-2 py-1 text-[11px] font-bold transition">🪛 Screwdriver</button>
+<button type="button" data-tool="SOLDER" class="electro-tool rounded-lg bg-slate-800 hover:bg-emerald-700/60 border border-white/15 px-2 py-1 text-[11px] font-bold transition">🔥 Soldering Iron</button>
+<button type="button" data-tool="THERMAL" class="electro-tool rounded-lg bg-slate-800 hover:bg-emerald-700/60 border border-white/15 px-2 py-1 text-[11px] font-bold transition">🔬 Thermal Check</button>
+</div>
+</div>
+​<div class="rounded-xl bg-slate-900/90 border border-amber-500/30 p-2 space-y-1.5 text-[11px]">
+<label class="flex items-center justify-between gap-2 font-bold text-amber-300">
+<span>⚡ Volt: <span id="volt-val" class="font-mono-code text-white">12V</span></span>
+<input id="volt-slider" type="range" min="0" max="24" step="1" value="12" class="w-28 accent-amber-400" />
+</label>
+<label class="flex items-center justify-between gap-2 font-bold text-cyan-300">
+<span>🔌 Amp: <span id="amp-val" class="font-mono-code text-white">2.5A</span></span>
+<input id="amp-slider" type="range" min="0.5" max="10" step="0.5" value="2.5" class="w-28 accent-cyan-400" />
+</label>
+<div class="flex gap-1.5 pt-0.5">
+<button id="electro-power-btn" type="button"
+class="flex-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 active:scale-95 transition py-1.5 text-[11px] font-black shadow border border-white/20">
+⚡ SUPPLY POWER (ON)
+</button>
+<button id="electro-reset-btn" type="button"
+class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 px-2.5 py-1.5 text-[11px] font-bold">
+🔄 Reset Board
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+​<!-- Photo + PDF Q&A Puzzle Console -->
+<div id="puzzle-console" class="hidden z-20 bg-slate-950 border-t border-white/15 p-3 sm:p-4 max-h-[56vh] overflow-y-auto">
+<div class="max-w-5xl mx-auto flex flex-col gap-2.5">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span id="puzzle-lvl-badge" class="rounded-lg bg-pink-500/20 border border-pink-400/40 px-2.5 py-1 text-xs font-black text-pink-300">🧩 Level 1</span>
+<span id="puzzle-q-text" class="text-xs sm:text-sm font-bold text-white">Q: What is the capital of India?</span>
+</div>
+<div class="flex items-center gap-1.5">
+<label class="cursor-pointer rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 px-2.5 py-1 text-xs font-bold text-sky-300">
+🖼️ Custom Photo
+<input id="puzzle-photo-input" type="file" accept="image/*" class="hidden" />
+</label>
+<button id="puzzle-next-btn" type="button" class="hidden rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 px-3 py-1 text-xs font-black shadow">
+⏭️ Next Level
+</button>
+</div>
+</div>
+​<div class="rounded-xl bg-slate-900/90 border border-white/10 p-2.5 space-y-2">
+<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+<span class="font-bold text-amber-300">1) Tukdon ko sahi kram mein jodkar Answer / English Word banayein:</span>
+<button id="puzzle-clear-btn" type="button" class="text-[11px] font-bold text-rose-300 hover:underline">🔄 Clear Answer</button>
+</div>
+<div id="puzzle-built-answer" class="min-h-[34px] rounded-lg bg-slate-950 border border-cyan-500/40 px-3 py-1.5 font-mono-code text-sm font-black text-emerald-300 flex items-center flex-wrap gap-1.5">
+<span class="text-slate-500 text-xs font-normal">Niche diye tukdon par click karke jodein...</span>
+</div>
+<div id="puzzle-pieces-tray" class="flex flex-wrap gap-1.5"></div>
+</div>
+​<div id="puzzle-feedback" class="text-xs font-semibold text-sky-300">
+2) Upar Photo Puzzle ke 2 tiles par click karke unhe swap karein aur sahi tasveer banayein!
+</div>
+</div>
+</div>
+​<!-- English World Console -->
+<div id="world-console" class="hidden z-20 bg-slate-950 border-t border-white/15 p-3 sm:p-4 max-h-[58vh] overflow-y-auto">
+<div class="max-w-5xl mx-auto flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex flex-wrap items-center gap-1.5">
+<span id="world-lvl-badge" class="rounded-lg bg-teal-500/20 border border-teal-400/40 px-2.5 py-1 text-xs font-black text-teal-300">
+🚉 Level 1: Railway Station
+</span>
+<button type="button" data-world="STATION" class="world-loc-btn rounded-lg bg-teal-600 text-white px-2.5 py-1 text-xs font-bold">🚉 Railway Station</button>
+<button type="button" data-world="ARENA" class="world-loc-btn rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold">⚔️ Warrior Arena</button>
+<button type="button" data-world="MARKET" class="world-loc-btn rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold">🛒 Airport / Market</button>
+</div>
+<div class="flex items-center gap-1.5">
+<select id="world-role-select" class="rounded-lg bg-slate-800 border border-white/15 px-2.5 py-1 text-xs font-bold text-amber-300 focus:outline-none">
+<option value="TT">🎫 Role: TT (Ticket Checker)</option>
+<option value="PASSENGER">🧳 Role: Passenger</option>
+<option value="WARRIOR">⚔️ Role: English Warrior</option>
+</select>
+<button id="world-next-btn" type="button" class="hidden rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 px-3 py-1 text-xs font-black shadow">
+⏭️ Next World Level
+</button>
+</div>
+</div>
+​<div id="world-quick-chips" class="flex flex-wrap gap-1.5"></div>
+​<div class="flex flex-col sm:flex-row gap-2">
+<input id="world-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="English mein jawab dein ya sawaal poochein (e.g. 'Please show me your ticket')..."
+class="flex-1 rounded-xl bg-slate-900 border border-teal-500/40 focus:border-teal-400 focus:outline-none px-3.5 py-2 text-sm text-emerald-300 placeholder-slate-500" />
+<button id="world-send-btn" type="button"
+class="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:brightness-110 active:scale-95 transition px-5 py-2 text-sm font-black shadow-lg border border-white/20 whitespace-nowrap">
+💬 SPEAK ENGLISH
+</button>
+</div>
+​<div id="world-feedback" class="text-xs font-medium text-sky-300 min-h-[18px]">
+Aap English mein jawab de sakte hain ya saamne wale se sawaal pooch sakte hain!
+</div>
+</div>
+</div>
+​<!-- Hyper Blitz Fast Game Console -->
+<div id="blitz-console" class="hidden z-20 bg-slate-950 border-t border-white/15 p-3 sm:p-4">
+<div class="max-w-4xl mx-auto flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+<span class="font-bold text-yellow-300">⚡ HYPER BLITZ: Targets par tezi se CLICK karein ya unka SHORT WORD type karke blast karein!</span>
+<span id="blitz-timer" class="rounded-lg bg-rose-500/20 border border-rose-400/40 px-2.5 py-0.5 font-black text-rose-300 tabular-nums">⏱ 45s</span>
+</div>
+<div class="flex gap-2">
+<input id="blitz-input" type="text" autocomplete="off" spellcheck="false"
+placeholder="Fast word type karein (e.g. ZAP, GO, HIT, WIN) ya canvas par tap karein..."
+class="font-mono-code flex-1 rounded-xl bg-slate-900 border border-yellow-500/40 focus:border-yellow-400 focus:outline-none px-3.5 py-2 text-sm text-yellow-300 placeholder-slate-500 uppercase" />
+</div>
+</div>
+</div>
+​<!-- Deep Fabrication & Raw Material Encyclopedia Modal -->
+<div id="fabrication-modal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-slate-950/88 backdrop-blur-md p-4">
+<div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-6 shadow-2xl border border-fuchsia-400/30 max-h-[88vh] flex flex-col gap-3">
+<div class="flex items-center justify-between gap-2">
+<h2 class="text-lg sm:text-xl font-black text-fuchsia-300">🔬 Sand-to-Chip & Hardware Fabrication Lab</h2>
+<button id="close-fab-btn" type="button" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold">✕ Close</button>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<button type="button" data-fab="CPU" class="fab-tab rounded-lg bg-fuchsia-600 text-white px-2.5 py-1 text-xs font-bold">🧠 CPU, ALU & Registers</button>
+<button type="button" data-fab="RAM" class="fab-tab rounded-lg bg-slate-800 text-slate-300 px-2.5 py-1 text-xs font-bold">💾 RAM & Silicon</button>
+<button type="button" data-fab="PCB" class="fab-tab rounded-lg bg-slate-800 text-slate-300 px-2.5 py-1 text-xs font-bold">🟩 Motherboard & Plastic</button>
+<button type="button" data-fab="MOBILE" class="fab-tab rounded-lg bg-slate-800 text-slate-300 px-2.5 py-1 text-xs font-bold">📱 Mobile & Software</button>
+</div>
+<div id="fab-content" class="overflow-y-auto rounded-2xl bg-slate-900/85 border border-white/10 p-4 text-xs sm:text-sm text-slate-200 space-y-2.5 leading-relaxed"></div>
+</div>
+</div>
+​<!-- Start / Pause / Game Over / Mode Select Overlay -->
+<div id="overlay" class="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/84 backdrop-blur-sm p-4 overflow-y-auto">
+<div id="menu-card" class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-6 text-center shadow-2xl border border-white/20 my-auto">
+<!-- Mode Switcher Tabs (8 Modes) -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-900/85 border border-white/10 mb-4">
+<button id="tab-plane" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow">
+✈️ Udaan Chaos
+</button>
+<button id="tab-yoddha" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+⚔️ Code Yoddha
+</button>
+<button id="tab-runner" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+🏃 Fighter Runner
+</button>
+<button id="tab-pdfquiz" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+📄 PDF Quiz
+</button>
+<button id="tab-electro" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+🔌 Electro Lab
+</button>
+<button id="tab-puzzle" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+🧩 Puzzle
+</button>
+<button id="tab-world" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+🌍 English World
+</button>
+<button id="tab-blitz" type="button"
+class="rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white">
+⚡ Hyper Blitz
+</button>
+</div>
+​<div id="mode-badge" class="inline-flex items-center gap-2 rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-xs font-bold text-amber-300 mb-2">
+✈️ DESI SKY STUNT + VOCAB
+</div>
+<h1 id="overlay-title" class="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-sky-300 via-amber-200 to-rose-300 bg-clip-text text-transparent">
+UDAAN CHAOS
+</h1>
+<p id="overlay-subtitle" class="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+Fly your stunt plane through flying auto-rickshaws, UFOs & thunderclouds. Type vocabulary words to fire Super Shots, collect Samosas, and survive Chaos Modes!
+</p>
+​<!-- PDF / Notes Question Generator Box -->
+<div id="pdf-setup-box" class="hidden mt-3 rounded-2xl bg-slate-900/85 border border-fuchsia-400/35 p-3.5 text-left text-xs space-y-2.5">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="font-bold text-fuchsia-300 uppercase tracking-wider">📄 Upload PDF / Paste AI Q&A Notes</span>
+<span id="pdf-q-count" class="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+3 Questions Ready
+</span>
+</div>
+<input id="pdf-file-input" type="file" accept=".pdf,.txt,.md"
+class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-fuchsia-600 file:text-white hover:file:bg-fuchsia-500 cursor-pointer" />
+<textarea id="pdf-text-input" rows="3"
+placeholder="Ya yahan kisi bhi AI ke Q&amp;A ya notes paste karein (e.g. 'Q: Capital of India? A: New Delhi' ya koi bhi paragraph)..."
+class="w-full rounded-xl bg-slate-950 border border-white/15 focus:border-fuchsia-400 focus:outline-none p-2.5 text-xs text-slate-200 placeholder-slate-500"></textarea>
+<button id="convert-pdf-btn" type="button"
+class="w-full rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 active:scale-95 transition py-2 text-xs font-black shadow border border-white/20">
+⚡ CONVERT TO WARRIOR QUESTIONS
+</button>
+</div>
+​<div id="gameover-stats" class="hidden mt-3 grid grid-cols-2 gap-3 text-left">
+<div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+<div class="text-[11px] uppercase text-slate-400 font-semibold">Final Score</div>
+<div id="final-score" class="text-2xl font-black text-white tabular-nums">0</div>
+</div>
+<div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+<div id="stat-right-label" class="text-[11px] uppercase text-slate-400 font-semibold">Max Combo</div>
+<div id="final-combo" class="text-2xl font-black text-amber-300 tabular-nums">x1</div>
+</div>
+</div>
+​<div id="postgame-analysis" class="hidden mt-3 rounded-2xl bg-violet-950/55 border border-violet-400/35 p-3.5 text-left text-xs space-y-2 max-h-40 overflow-y-auto">
+<div class="flex items-center justify-between gap-2">
+<span class="font-black text-violet-300 uppercase tracking-wider">🤖 AI Post-Game Mistake Analysis</span>
+<button id="postgame-learn-btn" type="button"
+class="rounded-lg bg-emerald-500/30 hover:bg-emerald-500/50 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 transition">
+📚 Learn & +50 Pts
+</button>
+</div>
+<div id="analysis-list" class="space-y-1.5 text-slate-200"></div>
+</div>
+​<div id="controls-box" class="mt-3 rounded-2xl bg-slate-900/70 border border-white/10 p-3 text-left text-xs text-slate-300 space-y-1">
+<div class="font-bold text-white text-xs uppercase tracking-wider mb-1">Controls</div>
+<div><span class="font-semibold text-sky-300">Fly Up / Down:</span> W / S, ↑ / ↓, Hold Canvas, or ▲ / ▼ buttons</div>
+<div><span class="font-semibold text-amber-300">Vocab Super Shot:</span> Niche box mein English word type karein!</div>
+<div><span class="font-semibold text-violet-300">Live AI Buddy:</span> Upar 🤖 Live AI dabakar kabhi bhi Translate ya Hint lein!</div>
+</div>
+​<div class="mt-4 flex flex-col sm:flex-row gap-2.5 justify-center">
+<button id="start-btn" type="button"
+class="w-full rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:brightness-110 active:scale-95 transition px-6 py-3 text-base font-black shadow-xl border border-white/25">
+🚀 TAKE OFF!
+</button>
+<button id="resume-btn" type="button"
+class="hidden w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 active:scale-95 transition px-6 py-3 text-base font-black shadow-xl border border-white/25">
+▶ RESUME
+</button>
+</div>
+</div>
+</div>
+</div>
+​<script>
+(() => {
+if (window.pdfjsLib) {
+window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+​const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+​const scoreEl = document.getElementById('score-val');
+const bestEl = document.getElementById('best-val');
+const comboBadge = document.getElementById('combo-badge');
+const hpWrap = document.getElementById('hp-wrap');
+const hpHearts = document.getElementById('hp-hearts');
+const wavePill = document.getElementById('wave-pill');
+const nitroWrap = document.getElementById('nitro-wrap');
+const nitroBar = document.getElementById('nitro-bar');
+const muteBtn = document.getElementById('mute-btn');
+const pauseBtn = document.getElementById('pause-btn');
+const chaosBanner = document.getElementById('chaos-banner');
+const chaosNameEl = document.getElementById('chaos-name');
+const touchControls = document.getElementById('touch-controls');
+​// Live AI Drawer DOM
+const liveAiFab = document.getElementById('live-ai-fab');
+const liveAiDrawer = document.getElementById('live-ai-drawer');
+const closeLiveAiBtn = document.getElementById('close-live-ai-btn');
+const liveAiMessages = document.getElementById('live-ai-messages');
+const liveAiHintBtn = document.getElementById('live-ai-hint-btn');
+const liveAiTransBtn = document.getElementById('live-ai-trans-btn');
+const liveAiInput = document.getElementById('live-ai-input');
+const liveAiSendBtn = document.getElementById('live-ai-send-btn');
+​const planeVocabBar = document.getElementById('plane-vocab-bar');
+const planeVocabWordEl = document.getElementById('plane-vocab-word');
+const planeVocabMeaningEl = document.getElementById('plane-vocab-meaning');
+const planeVocabInput = document.getElementById('plane-vocab-input');
+const planeVocabBtn = document.getElementById('plane-vocab-btn');
+​const codeConsole = document.getElementById('code-console');
+const consoleBadge = document.getElementById('console-badge');
+const codePromptEl = document.getElementById('code-prompt');
+const aiGuideBtn = document.getElementById('ai-guide-btn');
+const aiAssistantBox = document.getElementById('ai-assistant-box');
+const aiAssistantText = document.getElementById('ai-assistant-text');
+const learnMoreBtn = document.getElementById('learn-more-btn');
+const aiDeepDive = document.getElementById('ai-deep-dive');
+const hintBtn = document.getElementById('hint-btn');
+const hintBox = document.getElementById('hint-box');
+const timerBadge = document.getElementById('timer-badge');
+const codeInput = document.getElementById('code-input');
+const runCodeBtn = document.getElementById('run-code-btn');
+const codeFeedback = document.getElementById('code-feedback');
+​const pdfSetupBox = document.getElementById('pdf-setup-box');
+const pdfFileInput = document.getElementById('pdf-file-input');
+const pdfTextInput = document.getElementById('pdf-text-input');
+const convertPdfBtn = document.getElementById('convert-pdf-btn');
+const pdfQCount = document.getElementById('pdf-q-count');
+​const runnerConsole = document.getElementById('runner-console');
+const runnerInput = document.getElementById('runner-input');
+const runnerJumpBtn = document.getElementById('runner-jump-btn');
+const runnerDefeatedEl = document.getElementById('runner-defeated');
+​const electroConsole = document.getElementById('electro-console');
+const electroLevelBadge = document.getElementById('electro-level-badge');
+const electroCatBtns = document.querySelectorAll('.electro-cat');
+const electroPartsTray = document.getElementById('electro-parts-tray');
+const electroAiMsg = document.getElementById('electro-ai-msg');
+const electroStatusBadge = document.getElementById('electro-status-badge');
+const electroNextLvlBtn = document.getElementById('electro-next-lvl-btn');
+const voltSlider = document.getElementById('volt-slider');
+const ampSlider = document.getElementById('amp-slider');
+const voltVal = document.getElementById('volt-val');
+const ampVal = document.getElementById('amp-val');
+const electroPowerBtn = document.getElementById('electro-power-btn');
+const electroResetBtn = document.getElementById('electro-reset-btn');
+const electroToolBtns = document.querySelectorAll('.electro-tool');
+​const puzzleConsole = document.getElementById('puzzle-console');
+const puzzleLvlBadge = document.getElementById('puzzle-lvl-badge');
+const puzzleQText = document.getElementById('puzzle-q-text');
+const puzzlePhotoInput = document.getElementById('puzzle-photo-input');
+const puzzleNextBtn = document.getElementById('puzzle-next-btn');
+const puzzleBuiltAnswer = document.getElementById('puzzle-built-answer');
+const puzzlePiecesTray = document.getElementById('puzzle-pieces-tray');
+const puzzleClearBtn = document.getElementById('puzzle-clear-btn');
+const puzzleFeedback = document.getElementById('puzzle-feedback');
+​const worldConsole = document.getElementById('world-console');
+const worldLvlBadge = document.getElementById('world-lvl-badge');
+const worldLocBtns = document.querySelectorAll('.world-loc-btn');
+const worldRoleSelect = document.getElementById('world-role-select');
+const worldNextBtn = document.getElementById('world-next-btn');
+const worldQuickChips = document.getElementById('world-quick-chips');
+const worldInput = document.getElementById('world-input');
+const worldSendBtn = document.getElementById('world-send-btn');
+const worldFeedback = document.getElementById('world-feedback');
+​const blitzConsole = document.getElementById('blitz-console');
+const blitzTimerEl = document.getElementById('blitz-timer');
+const blitzInput = document.getElementById('blitz-input');
+​const openFabBtn = document.getElementById('open-fab-btn');
+const closeFabBtn = document.getElementById('close-fab-btn');
+const fabricationModal = document.getElementById('fabrication-modal');
+const fabTabBtns = document.querySelectorAll('.fab-tab');
+const fabContent = document.getElementById('fab-content');
+​const overlay = document.getElementById('overlay');
+const tabPlane = document.getElementById('tab-plane');
+const tabYoddha = document.getElementById('tab-yoddha');
+const tabRunner = document.getElementById('tab-runner');
+const tabPdfQuiz = document.getElementById('tab-pdfquiz');
+const tabElectro = document.getElementById('tab-electro');
+const tabPuzzle = document.getElementById('tab-puzzle');
+const tabWorld = document.getElementById('tab-world');
+const tabBlitz = document.getElementById('tab-blitz');
+const modeBadge = document.getElementById('mode-badge');
+const overlayTitle = document.getElementById('overlay-title');
+const overlaySubtitle = document.getElementById('overlay-subtitle');
+const gameoverStats = document.getElementById('gameover-stats');
+const finalScoreEl = document.getElementById('final-score');
+const statRightLabel = document.getElementById('stat-right-label');
+const finalComboEl = document.getElementById('final-combo');
+const postgameAnalysis = document.getElementById('postgame-analysis');
+const postgameLearnBtn = document.getElementById('postgame-learn-btn');
+const analysisList = document.getElementById('analysis-list');
+const controlsBox = document.getElementById('controls-box');
+const startBtn = document.getElementById('start-btn');
+const resumeBtn = document.getElementById('resume-btn');
+const btnUp = document.getElementById('btn-up');
+const btnDown = document.getElementById('btn-down');
+const btnFire = document.getElementById('btn-fire');
+const btnNitro = document.getElementById('btn-nitro');
+​let bestScore = 0;
+try {
+bestScore = parseInt(localStorage.getItem('udaan_chaos_best') || '0', 10) || 0;
+} catch (e) {
+bestScore = 0;
+}
+bestEl.textContent = bestScore;
+​let audioCtx = null;
+let isMuted = false;
+​function ensureAudio() {
+if (isMuted) return null;
+if (!audioCtx) {
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+if (AudioContextClass) audioCtx = new AudioContextClass();
+}
+if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+return audioCtx;
+}
+​function playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.12) {
+const ac = ensureAudio();
+if (!ac || isMuted) return;
+try {
+const osc = ac.createOscillator();
+const gain = ac.createGain();
+osc.type = type;
+osc.frequency.setValueAtTime(freq, ac.currentTime);
+osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), ac.currentTime + duration);
+gain.gain.setValueAtTime(gainVal, ac.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+osc.connect(gain);
+gain.connect(ac.destination);
+osc.start();
+osc.stop(ac.currentTime + duration);
+} catch (e) {}
+}
+​function sfxShoot() { playTone(620, 180, 0.12, 'sawtooth', 0.08); }
+function sfxPickup() { playTone(520, 880, 0.12, 'triangle', 0.12); setTimeout(() => playTone(880, 1180, 0.1, 'triangle', 0.1), 60); }
+function sfxRing() { playTone(660, 1320, 0.2, 'sine', 0.14); }
+function sfxHit() { playTone(160, 45, 0.28, 'sawtooth', 0.18); }
+function sfxExplosion() { playTone(220, 40, 0.24, 'square', 0.14); }
+function sfxChaos() { playTone(330, 660, 0.15, 'square', 0.1); setTimeout(() => playTone(660, 990, 0.22, 'square', 0.1), 140); }
+function sfxSlash() { playTone(440, 980, 0.1, 'sawtooth', 0.12); setTimeout(() => playTone(880, 320, 0.14, 'triangle', 0.12), 70); }
+function sfxVictory() { playTone(523, 659, 0.15, 'triangle', 0.14); setTimeout(() => playTone(659, 784, 0.15, 'triangle', 0.14), 140); setTimeout(() => playTone(784, 1046, 0.28, 'triangle', 0.16), 280); }
+​let gameMode = 'PLANE';
+let state = 'MENU';
+let width = 0;
+let height = 0;
+let rafId = null;
+let lastTime = 0;
+​const keys = { up: false, down: false, nitro: false, fire: false, pointerDown: false };
+let pointerY = null;
+​let score = 0;
+let combo = 1;
+let maxCombo = 1;
+let comboTimer = 0;
+let hp = 3;
+let maxHp = 4;
+let nitro = 100;
+let invulnTimer = 0;
+let shakeTimer = 0;
+let fireCooldown = 0;
+let distance = 0;
+​const PLANE_VOCAB = [
+{ word: 'SOAR', meaning: 'ऊँचा उड़ना' },
+{ word: 'GLIDE', meaning: 'आसानी से उड़ना' },
+{ word: 'BRAVE', meaning: 'बहादुर' },
+{ word: 'TURBO', meaning: 'तेज़ रफ़्तार' },
+{ word: 'FLIGHT', meaning: 'उड़ान' },
+{ word: 'PILOT', meaning: 'विमान चालक' },
+{ word: 'SWIFT', meaning: 'फुर्तीला' },
+{ word: 'SHIELD', meaning: 'कवच' },
+{ word: 'VICTORY', meaning: 'जीत' },
+{ word: 'CLOUD', meaning: 'बादल' }
+];
+let currentPlaneVocab = PLANE_VOCAB[0];
+​const CHAOS_MODES = [
+{ id: 'GRAVITY_FLIP', label: 'GRAVITY FLIP!' },
+{ id: 'GIANT_PLANE', label: 'GIANT INVINCIBLE PLANE!' },
+{ id: 'MIRCHI_RAIN', label: 'UNLIMITED MIRCHI ROCKETS!' },
+{ id: 'TURBO_STORM', label: '2X SPEED & BONUS LOOT!' }
+];
+let activeChaos = null;
+let chaosTimer = 0;
+let nextChaosIn = 14;
+​const plane = { x: 110, y: 250, vy: 0, angle: 0, baseRadius: 22, radius: 22 };
+let obstacles = [];
+let pickups = [];
+let rings = [];
+let bullets = [];
+let particles = [];
+let bgClouds = [];
+let stars = [];
+let obstacleTimer = 0;
+let pickupTimer = 0;
+let ringTimer = 0;
+​const YODDHA_WAVES = [
+{ enemyName: 'Spiked Iron Trap', enemyIcon: '⚙️', weapon: '🛡️ SHIELD', prompt: 'Aage Spiked Trap hai! shield.activate() likhein:', hint: 'shield.activate()', aiGuide: 'Yahan shield ek object hai aur .activate() uska function hai.', learnMore: 'Object ke method ko object.method() se call karte hain.', expected: 'shield.activate()', timeLimit: 24, validate: (raw) => /^shield.activate(\s*)\s*;?/.test(raw.trim()), explainError: () =&gt; &#39;Exact `shield.activate()` likhein.&#39; },
+{ enemyName: &#39;Armored Rakshasa&#39;, enemyIcon: &#39;👹&#39;, weapon: &#39;⚔️ SWORD SLASH&#39;, prompt: &#39;Rakshasa par 100 damage ka vaar karein! sword.slash(100):&#39;, hint: &#39;sword.slash(100)&#39;, aiGuide: &#39;`100` ek number argument hai.&#39;, learnMore: &#39;Numbers par quotes `&quot;&quot;` nahi lagte!&#39;, expected: &#39;sword.slash(100)&#39;, timeLimit: 24, validate: (raw) =&gt; /^sword\.slash\(\s*100\s*\)\s*;?/.test(raw.trim()), explainError: () => 'Spelling check karein: sword.slash(100)' },
+{ enemyName: 'Arrow Volley', enemyIcon: '🏹', weapon: '💨 DODGE ROLL', prompt: 'Left side dodge karein: dodge("left")', hint: 'dodge("left")', aiGuide: 'Text string ko quotes &quot;&quot; mein likhein.', learnMore: 'Text ko String kehte hain.', expected: 'dodge("left")', timeLimit: 24, validate: (raw) => /^dodge(\s*(['"])left\1\s*)\s*;?/.test(raw.trim()), explainError: () =&gt; &#39;Sahi syntax hai: `dodge(&quot;left&quot;)`&#39; },
+{ enemyName: &#39;Twin Shadow Knights&#39;, enemyIcon: &#39;🥷&#39;, weapon: &#39;🔱 TRISHUL SPIN&#39;, prompt: &#39;Loop se 2 baar vaar karein: for(let i=0;i&lt;2;i++) strike()&#39;, hint: &#39;for (let i = 0; i &lt; 2; i++) strike()&#39;, aiGuide: &#39;`for` loop ek hi kaam ko 2 baar chalata hai.&#39;, learnMore: &#39;`for (start; condition; step)` ke 3 hisse hote hain.&#39;, expected: &#39;for(let i=0;i&lt;2;i++) strike()&#39;, timeLimit: 28, validate: (raw) =&gt; /^for\((let|var)i=0;i&lt;2;i\+\+\)\{?strike\(\);?\}?/.test(raw.replace(/\s+/g, '').replace(/;/, &#39;&#39;)), explainError: () =&gt; &#39;Format check karein: `for(let i=0;i&lt;2;i++) strike()`&#39; },
+{ enemyName: &#39;Agni Fire Dragon&#39;, enemyIcon: &#39;🐉&#39;, weapon: &#39;❄️ ICE SPEAR&#39;, prompt: &#39;Condition likhein: if(dragon.fire) cast(&quot;ice&quot;)&#39;, hint: &#39;if (dragon.fire) cast(&quot;ice&quot;)&#39;, aiGuide: &#39;`if (condition)` true hone par hi andar ka code chalta hai.&#39;, learnMore: &#39;Conditional logic (`if/else`) decision lene ke liye hota hai.&#39;, expected: &#39;if(dragon.fire) cast(&quot;ice&quot;)&#39;, timeLimit: 28, validate: (raw) =&gt; /^if\(dragon\.fire(===?true)?\)\{?cast\(([&#39;&quot;])ice\2\);?\}?/.test(raw.replace(/\s+/g, '').replace(/;/, &#39;&#39;)), explainError: () =&gt; &#39;Format check karein: `if(dragon.fire) cast(&quot;ice&quot;)`&#39; },
+{ enemyName: &#39;MAHAKAL ASURA BOSS&#39;, enemyIcon: &#39;😈&#39;, weapon: &#39;⚡ BRAHMASTRA&#39;, prompt: &#39;FINAL BOSS! ultimate.cast(999) chalayein:&#39;, hint: &#39;ultimate.cast(999)&#39;, aiGuide: &#39;Final Boss ke liye `ultimate.cast(999)` chalayein!&#39;, learnMore: &#39;Dedicated modules code ko clean rakhte hain.&#39;, expected: &#39;ultimate.cast(999)&#39;, timeLimit: 30, validate: (raw) =&gt; /^ultimate\.cast\(\s*999\s*\)\s*;?/.test(raw.trim()), explainError: () => 'Exact likhein: ultimate.cast(999)' }
+];
+​let customPdfWaves = [
+{ enemyName: 'Gyan Rakshasa #1', enemyIcon: '👹', weapon: '⚔️ KNOWLEDGE SLASH', prompt: 'Q: What is the capital of India?', hint: 'Starts with New D...', aiGuide: 'Bharat ki rajdhani likhein!', learnMore: 'New Delhi 1911 mein rajdhani bani.', expected: 'New Delhi', timeLimit: 30, validate: (raw) => raw.trim().toLowerCase().includes('delhi'), explainError: () => 'Sahi jawab "New Delhi" hai.' },
+{ enemyName: 'Gyan Knight #2', enemyIcon: '🥷', weapon: '🏹 LOGIC ARROW', prompt: 'Q: Which planet is known as the Red Planet?', hint: 'Starts with M...', aiGuide: 'Laal grah ka naam likhein.', learnMore: 'Mars par iron oxide ki wajah se laal rang hota hai.', expected: 'Mars', timeLimit: 30, validate: (raw) => raw.trim().toLowerCase() === 'mars', explainError: () => 'Sahi jawab "Mars" hai.' },
+{ enemyName: 'Gyan Golem #3', enemyIcon: '🤖', weapon: '🔱 TRISHUL STRIKE', prompt: 'Q: What gas do plants absorb for photosynthesis?', hint: 'CO2 or Carbon Dioxide', aiGuide: 'Paudhe kaunsi gas lete hain?', learnMore: 'Paudhe CO2 lekar O2 chhodte hain.', expected: 'Carbon Dioxide', timeLimit: 30, validate: (raw) => raw.trim().toLowerCase().includes('carbon') || raw.trim().toLowerCase() === 'co2', explainError: () => 'Sahi jawab "Carbon Dioxide" ya "CO2" hai.' }
+];
+​function buildWavesFromText(rawText) {
+const text = rawText.replace(/\r/g, '\n').trim();
+if (!text) return [];
+const icons = ['👹', '🥷', '🤖', '🐉', '🧌', '😈'];
+const weapons = ['⚔️ SLASH', '🏹 ARROW', '🔱 TRISHUL', '❄️ ICE SPEAR', '🔥 AGNI', '⚡ BRAHMASTRA'];
+const waves = [];
+const qaRegex = /(?:Q\d*[:.)]\s*)(.+?)\s*(?:A\d*[:.)]\s*)([^\n]+)/gi;
+let match;
+while ((match = qaRegex.exec(text)) !== null) {
+const q = match[1].trim(); const a = match[2].trim();
+if (q && a) {
+const idx = waves.length;
+waves.push({
+enemyName: Quiz Warrior #${idx + 1}, enemyIcon: icons[idx % icons.length], weapon: weapons[idx % weapons.length],
+prompt: Q: ${q}, hint: First letter: &quot;${a.slice(0, Math.min(3, a.length))}...&quot;, aiGuide: 'Aapke PDF/Notes ka prashna!',
+learnMore: Yaad rakhein: &quot;${q}&quot; -&gt; &quot;${a}&quot;, expected: a, timeLimit: 32,
+validate: (raw) => { const ni = raw.trim().toLowerCase(); const na = a.toLowerCase(); return ni === na || (na.length > 3 && ni.includes(na)) || (ni.length > 3 && na.includes(ni)); },
+explainError: () => Sahi jawab &quot;${a}&quot; hai.
+});
+}
+}
+if (waves.length === 0) {
+const sentences = text.split(/(?<=[.!?।])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 22);
+for (let i = 0; i < Math.min(10, sentences.length); i++) {
+const sent = sentences[i];
+const words = sent.match(/[A-Za-z0-9]{4,}/g) || [];
+if (words.length === 0) continue;
+const ans = words.slice().sort((a, b) => b.length - a.length)[0];
+const blankSent = sent.replace(new RegExp(\\b${ans}\\b), '_____');
+const idx = waves.length;
+waves.push({
+enemyName: Note Warrior #${idx + 1}, enemyIcon: icons[idx % icons.length], weapon: weapons[idx % weapons.length],
+prompt: Fill in the blank: ${blankSent}, hint: Starts with &quot;${ans.slice(0, 2)}...&quot;, aiGuide: 'Khali sthan bharein!',
+learnMore: Poora sentence: &quot;${sent}&quot;, expected: ans, timeLimit: 32,
+validate: (raw) => raw.trim().toLowerCase() === ans.toLowerCase(),
+explainError: () => Khali sthan mein &quot;${ans}&quot; aayega.
+});
+}
+}
+return waves;
+}
+​async function handlePdfFileUpload(file) {
+if (!file) return;
+pdfQCount.textContent = '⏳ Reading...';
+try {
+let extractedText = '';
+if (file.name.toLowerCase().endsWith('.pdf') && window.pdfjsLib) {
+const buf = await file.arrayBuffer();
+const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+for (let p = 1; p <= Math.min(pdf.numPages, 10); p++) {
+const page = await pdf.getPage(p);
+const content = await page.getTextContent();
+extractedText += content.items.map((it) => it.str).join(' ') + '\n';
+}
+} else extractedText = await file.text();
+pdfTextInput.value = extractedText.slice(0, 8000);
+const generated = buildWavesFromText(extractedText);
+if (generated.length > 0) { customPdfWaves = generated; pdfQCount.textContent = ✅ ${generated.length} Questions Ready!; }
+else pdfQCount.textContent = '⚠️ Paste Q&A text below';
+} catch (err) { pdfQCount.textContent = '⚠️ PDF read error — paste text!'; }
+}
+​let yoddhaWaveIdx = 0;
+let yoddhaTimer = 24;
+let yoddhaLearnClaimedWave = -1;
+let yoddhaMistakes = [];
+let yoddhaAnim = { slashTimer: 0, slashWeapon: '', enemyHitTimer: 0, heroHitTimer: 0 };
+​const RUNNER_WORDS = ['STRIKE', 'SHIELD', 'BRAVE', 'VALOR', 'BLITZ', 'FURY', 'SWORD', 'ARROW', 'DASH', 'VICTORY', 'NINJA', 'DRAGON', 'POWER', 'FLAME', 'TITAN', 'GUARD', 'SLASH', 'HERO'];
+let runnerEnemies = [];
+let runnerSpawnTimer = 0;
+let runnerDefeatedCount = 0;
+let runnerHeroYOffset = 0;
+let runnerHeroVy = 0;
+let runnerDashTimer = 0;
+let runnerSlashTargetX = 0;
+​// ELECTRO LAB
+const ELECTRO_CATEGORIES = {
+COMPUTER: [
+{ id: 'PSU', label: 'ATX 24-PIN POWER', rx: 0.14, ry: 0.28, rw: 0.17, rh: 0.24, icon: '🔋', name: 'PSU 12V' },
+{ id: 'CPU', label: 'CPU SOCKET (ALU/CU)', rx: 0.39, ry: 0.26, rw: 0.19, rh: 0.28, icon: '🧠', name: 'CPU Chip' },
+{ id: 'RAM', label: 'DDR5 RAM SLOT', rx: 0.66, ry: 0.24, rw: 0.13, rh: 0.34, icon: '💾', name: 'DDR5 RAM' },
+{ id: 'LED', label: 'GPIO 5V LED PIN', rx: 0.22, ry: 0.66, rw: 0.22, rh: 0.20, icon: '💡', name: 'LED + Resistor' },
+{ id: 'FAN', label: '12V PWM FAN HEADER', rx: 0.54, ry: 0.66, rw: 0.24, rh: 0.20, icon: '🌀', name: 'Cooling Fan' }
+],
+MOBILE: [
+{ id: 'BATT', label: 'LI-PO BATTERY 3.8V', rx: 0.14, ry: 0.28, rw: 0.18, rh: 0.26, icon: '🔋', name: 'Li-Po Battery' },
+{ id: 'SOC', label: 'ARM SOC CHIPSET', rx: 0.40, ry: 0.26, rw: 0.19, rh: 0.28, icon: '📱', name: 'Mobile SoC' },
+{ id: 'LPDDR', label: 'LPDDR5 MEMORY', rx: 0.67, ry: 0.26, rw: 0.14, rh: 0.28, icon: '💾', name: 'LPDDR5 RAM' },
+{ id: 'AMOLED', label: 'AMOLED DISPLAY RIBBON', rx: 0.22, ry: 0.66, rw: 0.24, rh: 0.20, icon: '🖥️', name: 'AMOLED Flex' },
+{ id: 'USBC', label: 'USB-C CHARGING IC', rx: 0.55, ry: 0.66, rw: 0.24, rh: 0.20, icon: '🔌', name: 'USB-C PMIC' }
+],
+SOFTWARE: [
+{ id: 'BIOS', label: 'UEFI / BIOS CHIP', rx: 0.15, ry: 0.28, rw: 0.18, rh: 0.24, icon: '⚙️', name: 'BIOS Firmware' },
+{ id: 'KERNEL', label: 'OS KERNEL MODULE', rx: 0.40, ry: 0.26, rw: 0.19, rh: 0.28, icon: '💿', name: 'OS Kernel' },
+{ id: 'MMU', label: 'MEMORY CONTROLLER', rx: 0.66, ry: 0.26, rw: 0.14, rh: 0.28, icon: '🧮', name: 'MMU Driver' },
+{ id: 'ACPI', label: 'POWER ACPI DRIVER', rx: 0.22, ry: 0.66, rw: 0.23, rh: 0.20, icon: '⚡', name: 'ACPI Power' },
+{ id: 'BOOT', label: 'BOOTLOADER STAGE', rx: 0.54, ry: 0.66, rw: 0.24, rh: 0.20, icon: '🚀', name: 'Bootloader' }
+]
+};
+const FAB_GUIDES = {
+CPU: &lt;div class=&quot;font-bold text-amber-300 text-sm&quot;&gt;🧠 CPU, ALU, CU &amp;amp; Registers Kaise Bante Hain?&lt;/div&gt;&lt;p&gt;&lt;strong&gt;1. Quartz Sand (SiO₂):&lt;/strong&gt; Safed ret se Silicon nikalkar 2000°C par Silicon Ingot aur gol &lt;strong&gt;Silicon Wafer&lt;/strong&gt; banta hai.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;2. ALU, CU &amp;amp; Registers:&lt;/strong&gt; Laser EUV Photolithography se billions of &lt;strong&gt;Transistors&lt;/strong&gt; chhapkar &lt;strong&gt;ALU&lt;/strong&gt;, &lt;strong&gt;Control Unit&lt;/strong&gt; aur ultra-fast &lt;strong&gt;Registers&lt;/strong&gt; banaye jaate hain!&lt;/p&gt;,
+RAM: &lt;div class=&quot;font-bold text-sky-300 text-sm&quot;&gt;💾 RAM aur Silicon Memory&lt;/div&gt;&lt;p&gt;&lt;strong&gt;1. DRAM Cell:&lt;/strong&gt; Har bit ke liye 1 Silicon Transistor + 1 Capacitor joda jata hai.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;2. Gold/Copper Wires:&lt;/strong&gt; Silicon die ko epoxy plastic mein pack karke pins se joda jata hai.&lt;/p&gt;,
+PCB: &lt;div class=&quot;font-bold text-emerald-300 text-sm&quot;&gt;🟩 Motherboard, Circuit Traces &amp;amp; Plastic&lt;/div&gt;&lt;p&gt;&lt;strong&gt;1. FR-4 Fiberglass + Epoxy Resin Plastic:&lt;/strong&gt; Heat-resistant PCB board banta hai.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;2. Copper Etching:&lt;/strong&gt; Copper foil ko chemical etching se kaatkar patle &lt;strong&gt;Circuit Traces&lt;/strong&gt; aur hara &lt;strong&gt;Solder Mask&lt;/strong&gt; lagate hain.&lt;/p&gt;,
+MOBILE: &lt;div class=&quot;font-bold text-fuchsia-300 text-sm&quot;&gt;📱 Mobile SoC &amp;amp; Software/BIOS&lt;/div&gt;&lt;p&gt;&lt;strong&gt;1. Mobile SoC:&lt;/strong&gt; CPU, GPU, RAM aur 5G Modem ek hi Silicon chip par hote hain.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;2. BIOS &amp;amp; Kernel:&lt;/strong&gt; Hardware judne par &lt;strong&gt;BIOS/UEFI&lt;/strong&gt; POST check karke &lt;strong&gt;OS Kernel&lt;/strong&gt; boot karta hai!&lt;/p&gt;
+};
+​let electroCategory = 'COMPUTER';
+let electroLevel = 1;
+let electroSlots = [];
+let selectedElectroPart = null;
+let selectedElectroTool = null;
+let electroVoltage = 12;
+let electroCurrent = 2.5;
+let electroPowerOn = false;
+let electroFanAngle = 0;
+let electroStoredCharge = 0; // 0 to 100% stored in Capacitor/RAM bank
+let electroElectrons = [];
+for (let ei = 0; ei < 32; ei++) {
+electroElectrons.push({ pathIdx: ei % 4, t: Math.random() });
+}
+​// 3D Isometric helper: maps normalized board coords (u, v, z) to screen (x, y)
+function iso3D(u, v, z = 0) {
+const cx = width * 0.40;
+const cy = height * 0.50;
+const scale = Math.min(width * 0.42, height * 0.46);
+const nu = (u - 0.5) * 1.45;
+const nv = (v - 0.5) * 1.35;
+const x = cx + (nu - nv) * scale * 0.72;
+const y = cy + (nu + nv) * scale * 0.36 - z * scale * 0.45;
+return { x, y };
+}
+​function getLevelSpec(lvl) {
+if (lvl === 1) return { title: 'Level 1: Beginner Assembly', desc: 'AI Mission: Sabhi 5 parts ko sahi slot mein jodein aur 5V–12V par Power ON karein.', requireSolder: false, requireTighten: false, requireThermal: false, maxSafeVolt: 14, maxSafeAmp: 6.0 };
+if (lvl === 2) return { title: 'Level 2: AI Tough Mode (Solder + Screw)', desc: 'AI Tough Mode: Parts + 🔥 Soldering Iron + 🪛 Screwdriver zaroori hai!', requireSolder: true, requireTighten: true, requireThermal: false, maxSafeVolt: 12, maxSafeAmp: 4.5 };
+return { title: Level ${lvl}: Master Hardware Architect, desc: 'AI Expert Mode: Parts + Solder + Screw + 🔬 Thermal Check + Voltage 5V–9V!', requireSolder: true, requireTighten: true, requireThermal: true, maxSafeVolt: 9, maxSafeAmp: 3.5 };
+}
+​function initElectroSlots() {
+electroSlots = ELECTRO_CATEGORIES[electroCategory].map((item) => ({ ...item, installed: false, soldered: false, tightened: false, thermaled: false }));
+renderElectroPartsTray();
+if (electroSlots.length > 0) selectElectroPart(electroSlots[0].id);
+updateElectroStatus();
+}
+​function renderElectroPartsTray() {
+electroPartsTray.innerHTML = electroSlots.map((s) => &lt;button type=&quot;button&quot; data-part=&quot;${s.id}&quot; class=&quot;electro-item rounded-lg bg-slate-800 hover:bg-sky-700/60 border border-white/15 px-2.5 py-1 text-xs font-bold transition&quot;&gt;${s.icon} ${s.name}&lt;/button&gt;).join('');
+electroPartsTray.querySelectorAll('.electro-item').forEach((btn) => btn.addEventListener('click', () => selectElectroPart(btn.dataset.part)));
+}
+​function resetElectroBoard(keepLevel = false) {
+if (!keepLevel) electroLevel = 1;
+electroPowerOn = false;
+electroVoltage = electroCategory === 'MOBILE' ? 5 : 12;
+electroCurrent = 2.0;
+voltSlider.value = String(electroVoltage); ampSlider.value = String(electroCurrent);
+voltVal.textContent = ${electroVoltage}V; ampVal.textContent = ${electroCurrent}A;
+electroPowerBtn.textContent = '⚡ SUPPLY POWER (ON)';
+electroPowerBtn.className = 'rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 active:scale-95 transition px-3.5 py-1.5 text-xs font-black shadow border border-white/20';
+electroNextLvlBtn.classList.add('hidden');
+const spec = getLevelSpec(electroLevel);
+electroLevelBadge.textContent = 🏆 ${spec.title};
+initElectroSlots();
+electroAiMsg.textContent = spec.desc;
+}
+​function selectElectroPart(partId) {
+selectedElectroPart = partId; selectedElectroTool = null;
+electroPartsTray.querySelectorAll('.electro-item').forEach((b) => { b.classList.toggle('ring-2', b.dataset.part === partId); b.classList.toggle('ring-sky-400', b.dataset.part === partId); });
+electroToolBtns.forEach((b) => b.classList.remove('ring-2', 'ring-emerald-400'));
+const slot = electroSlots.find((s) => s.id === partId);
+if (slot) electroAiMsg.textContent = 🤖 AI Guide: &quot;${slot.name}&quot; ko &quot;${slot.label}&quot; slot par lagayein!;
+}
+​function selectElectroTool(toolId) {
+selectedElectroTool = toolId; selectedElectroPart = null;
+electroPartsTray.querySelectorAll('.electro-item').forEach((b) => b.classList.remove('ring-2', 'ring-sky-400'));
+electroToolBtns.forEach((b) => { b.classList.toggle('ring-2', b.dataset.tool === toolId); b.classList.toggle('ring-emerald-400', b.dataset.tool === toolId); });
+electroAiMsg.textContent = 🛠️ ${toolId} selected! Kisi installed slot par click karein.;
+}
+​function updateElectroStatus() { electroStatusBadge.textContent = ${electroSlots.filter((s) =&gt; s.installed).length}/${electroSlots.length} Connected; }
+​function handleElectroCanvasClick(cx, cy) {
+for (const s of electroSlots) {
+const center3D = iso3D(s.rx + s.rw * 0.5, s.ry + s.rh * 0.5, s.installed ? 0.08 : 0.02);
+const sx = center3D.x - 42; const sy = center3D.y - 34; const sw = 84; const sh = 68;
+if (cx >= sx && cx <= sx + sw && cy >= sy && cy <= sy + sh) {
+if (selectedElectroTool) {
+if (!s.installed) { electroAiMsg.textContent = ℹ️ &quot;${s.label}&quot; abhi khaali hai!; return; }
+if (selectedElectroTool === 'MULTIMETER') { electroAiMsg.textContent = 🔍 Multimeter [${s.label}]: ${electroPowerOn ? electroVoltage : 0}V | ${electroPowerOn ? electroCurrent : 0}A | 2.4Ω; sfxRing(); }
+else if (selectedElectroTool === 'SCREWDRIVER') { s.tightened = true; score += 25; electroAiMsg.textContent = 🪛 &quot;${s.label}&quot; tight ho gaya! (+25 pts); sfxPickup(); }
+else if (selectedElectroTool === 'SOLDER') { s.soldered = true; score += 30; spawnParticles(sx + sw / 2, sy + sh / 2, '#fb923c', 12, 120); electroAiMsg.textContent = 🔥 &quot;${s.label}&quot; solder ho gaya! (+30 pts); sfxSlash(); }
+else if (selectedElectroTool === 'THERMAL') { s.thermaled = true; electroAiMsg.textContent = 🔬 Thermal [${s.label}]: ${electroPowerOn ? &#39;42°C ✅&#39; : &#39;26°C ❄️&#39;}; sfxRing(); }
+updateHud(); return;
+}
+if (selectedElectroPart) {
+if (selectedElectroPart === s.id) {
+if (!s.installed) {
+s.installed = true; score += 50; sfxPickup(); spawnParticles(sx + sw / 2, sy + sh / 2, '#4ade80', 16, 160);
+electroAiMsg.textContent = ✅ ${s.name} &quot;${s.label}&quot; par jud gaya! (+50 pts);
+updateElectroStatus();
+const nextEmpty = electroSlots.find((x) => !x.installed);
+if (nextEmpty) selectElectroPart(nextEmpty.id); else electroAiMsg.textContent = '🎉 Sabhi parts jud gaye! Ab ⚡ SUPPLY POWER (ON) dabaiye!';
+}
+} else {
+electroAiMsg.textContent = ⚠️ AI WARNING! &quot;${selectedElectroPart}&quot; ko &quot;${s.label}&quot; mein lagane se Short Circuit ya Chip Burn ho sakta hai!;
+shakeTimer = 0.35; sfxHit(); spawnParticles(sx + sw / 2, sy + sh / 2, '#ef4444', 22, 220);
+}
+updateHud(); return;
+}
+}
+}
+}
+​function toggleElectroPower() {
+const spec = getLevelSpec(electroLevel);
+electroPowerOn = !electroPowerOn;
+if (electroPowerOn) {
+electroPowerBtn.textContent = '🛑 POWER OFF';
+electroPowerBtn.className = 'rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:brightness-110 active:scale-95 transition px-3.5 py-1.5 text-xs font-black shadow border border-white/20';
+if (!electroSlots.every((s) => s.installed)) { electroAiMsg.textContent = '⚠️ Pehle sabhi 5 parts connect karein.'; sfxHit(); return; }
+if (electroVoltage > spec.maxSafeVolt || electroCurrent > spec.maxSafeAmp) { electroAiMsg.textContent = 🔥 OVERLOAD! Limit ${spec.maxSafeVolt}V / ${spec.maxSafeAmp}A hai!; shakeTimer = 0.45; sfxExplosion(); return; }
+if (electroVoltage < 3) { electroAiMsg.textContent = '⚠️ Kam se kam 5V dein.'; sfxHit(); return; }
+if (spec.requireSolder && !electroSlots.every((s) => s.soldered)) { electroAiMsg.textContent = '⚠️ Level 2+ mein 🔥 Soldering karein!'; sfxHit(); return; }
+if (spec.requireTighten && !electroSlots.every((s) => s.tightened)) { electroAiMsg.textContent = '⚠️ Level 2+ mein 🪛 Screwdriver use karein!'; sfxHit(); return; }
+if (spec.requireThermal && !electroSlots.every((s) => s.thermaled)) { electroAiMsg.textContent = '⚠️ Level 3 mein 🔬 Thermal Check karein!'; sfxHit(); return; }
+score += 200 * electroLevel; sfxVictory();
+electroAiMsg.textContent = 🏆 LEVEL ${electroLevel} PASSED! (+${200 * electroLevel} pts);
+electroNextLvlBtn.classList.remove('hidden'); updateHud();
+} else {
+electroPowerBtn.textContent = '⚡ SUPPLY POWER (ON)';
+electroPowerBtn.className = 'rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 active:scale-95 transition px-3.5 py-1.5 text-xs font-black shadow border border-white/20';
+}
+}
+​function showFabTab(key) {
+fabTabBtns.forEach((b) => { b.className = b.dataset.fab === key ? 'fab-tab rounded-lg bg-fuchsia-600 text-white px-2.5 py-1 text-xs font-bold' : 'fab-tab rounded-lg bg-slate-800 text-slate-300 px-2.5 py-1 text-xs font-bold'; });
+fabContent.innerHTML = FAB_GUIDES[key] || '';
+}
+​// PUZZLE LAB
+let puzzleLevel = 1; let puzzleGridCols = 2; let puzzleGridRows = 2; let puzzleTiles = []; let puzzleSelectedTileIdx = null;
+let puzzleSolvedPhoto = false; let puzzleSolvedAnswer = false; let puzzleAnswerChunks = []; let puzzleChosenChunks = []; let puzzleTargetAnswer = ''; let puzzleCustomImg = null;
+​function splitAnswerIntoChunks(ans, level) {
+const clean = ans.trim().toUpperCase();
+const step = Math.max(1, Math.ceil(clean.length / Math.min(clean.length, level + 1)));
+const chunks = [];
+for (let i = 0; i < clean.length; i += step) chunks.push(clean.slice(i, i + step));
+return chunks;
+}
+​function shuffleArray(arr) {
+const a = arr.slice();
+for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+return a;
+}
+​function initPuzzleLevel(lvl) {
+puzzleLevel = lvl; puzzleSolvedPhoto = false; puzzleSolvedAnswer = false; puzzleSelectedTileIdx = null;
+puzzleNextBtn.classList.add('hidden'); puzzleLvlBadge.textContent = 🧩 Level ${lvl};
+if (lvl === 1) { puzzleGridCols = 2; puzzleGridRows = 2; }
+else if (lvl === 2) { puzzleGridCols = 3; puzzleGridRows = 2; }
+else { puzzleGridCols = 3; puzzleGridRows = 3; }
+​const total = puzzleGridCols * puzzleGridRows;
+const wordBank = ['ROCKET', 'SILICON', 'VICTORY', 'GALAXY', 'CIRCUIT', 'WARRIOR', 'ENERGY', 'PLANET', 'CODE'];
+puzzleTiles = [];
+for (let i = 0; i < total; i++) puzzleTiles.push({ correctIdx: i, label: wordBank[i % wordBank.length] });
+puzzleTiles = shuffleArray(puzzleTiles);
+if (puzzleTiles.every((t, idx) => t.correctIdx === idx) && total >= 2) [puzzleTiles[0], puzzleTiles[1]] = [puzzleTiles[1], puzzleTiles[0]];
+​const qWave = customPdfWaves[(lvl - 1) % customPdfWaves.length];
+puzzleQText.textContent = qWave.prompt;
+puzzleTargetAnswer = qWave.expected.trim().toUpperCase();
+puzzleAnswerChunks = shuffleArray(splitAnswerIntoChunks(puzzleTargetAnswer, lvl).map((txt, idx) => ({ id: idx, txt, used: false })));
+puzzleChosenChunks = [];
+renderPuzzleAnswerUI();
+puzzleFeedback.textContent = Level ${lvl}: 1) Answer ke tukde jodein, aur 2) Photo tiles swap karein!;
+}
+​function renderPuzzleAnswerUI() {
+puzzleBuiltAnswer.innerHTML = puzzleChosenChunks.length === 0
+? &lt;span class=&quot;text-slate-500 text-xs font-normal&quot;&gt;Niche diye tukdon par click karke jodein...&lt;/span&gt;
+: puzzleChosenChunks.map((c) => &lt;span class=&quot;rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5&quot;&gt;${c.txt}&lt;/span&gt;).join('');
+puzzlePiecesTray.innerHTML = puzzleAnswerChunks.map((c, idx) => &lt;button type=&quot;button&quot; data-cidx=&quot;${idx}&quot; ${c.used ? &#39;disabled&#39; : &#39;&#39;} class=&quot;puzzle-chunk rounded-lg px-3 py-1.5 font-mono-code text-xs font-black border transition ${c.used ? &#39;bg-slate-800/40 text-slate-600 border-white/5&#39; : &#39;bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border-amber-400/40&#39;}&quot;&gt;${c.txt}&lt;/button&gt;).join('');
+puzzlePiecesTray.querySelectorAll('.puzzle-chunk').forEach((btn) => {
+btn.addEventListener('click', () => {
+const ch = puzzleAnswerChunks[parseInt(btn.dataset.cidx, 10)];
+if (!ch || ch.used) return;
+ch.used = true; puzzleChosenChunks.push(ch); sfxPickup();
+if (puzzleChosenChunks.map((x) => x.txt).join('') === puzzleTargetAnswer) { puzzleSolvedAnswer = true; score += 100; sfxRing(); checkPuzzleLevelComplete(); }
+renderPuzzleAnswerUI(); updateHud();
+});
+});
+}
+​function checkPuzzleLevelComplete() {
+puzzleSolvedPhoto = puzzleTiles.every((t, idx) => t.correctIdx === idx);
+if (puzzleSolvedPhoto && puzzleSolvedAnswer) {
+score += 150 * puzzleLevel; sfxVictory();
+puzzleFeedback.textContent = 🏆 LEVEL ${puzzleLevel} COMPLETE! (+${150 * puzzleLevel} pts);
+puzzleNextBtn.classList.remove('hidden'); updateHud();
+}
+}
+​function handlePuzzleCanvasClick(cx, cy) {
+const boardW = Math.min(width * 0.86, 440); const boardH = Math.min(height * 0.84, 260);
+const startX = (width - boardW) / 2; const startY = (height - boardH) / 2 + 12;
+if (cx < startX || cx > startX + boardW || cy < startY || cy > startY + boardH) return;
+const col = Math.floor(((cx - startX) / boardW) * puzzleGridCols);
+const row = Math.floor(((cy - startY) / boardH) * puzzleGridRows);
+const idx = row * puzzleGridCols + col;
+if (idx < 0 || idx >= puzzleTiles.length) return;
+if (puzzleSelectedTileIdx === null) { puzzleSelectedTileIdx = idx; sfxPickup(); }
+else {
+if (puzzleSelectedTileIdx !== idx) { [puzzleTiles[puzzleSelectedTileIdx], puzzleTiles[idx]] = [puzzleTiles[idx], puzzleTiles[puzzleSelectedTileIdx]]; sfxSlash(); }
+puzzleSelectedTileIdx = null; checkPuzzleLevelComplete();
+}
+}
+​function drawPuzzleScene() {
+const grad = ctx.createLinearGradient(0, 0, 0, height); grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(1, '#0f172a');
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+const boardW = Math.min(width * 0.86, 440); const boardH = Math.min(height * 0.84, 260);
+const startX = (width - boardW) / 2; const startY = (height - boardH) / 2 + 12;
+const tileW = boardW / puzzleGridCols; const tileH = boardH / puzzleGridRows;
+for (let i = 0; i < puzzleTiles.length; i++) {
+const t = puzzleTiles[i]; const col = i % puzzleGridCols; const row = Math.floor(i / puzzleGridCols);
+const dx = startX + col * tileW; const dy = startY + row * tileH;
+const srcCol = t.correctIdx % puzzleGridCols; const srcRow = Math.floor(t.correctIdx / puzzleGridCols);
+ctx.save();
+if (puzzleCustomImg) {
+const iw = puzzleCustomImg.width / puzzleGridCols; const ih = puzzleCustomImg.height / puzzleGridRows;
+ctx.drawImage(puzzleCustomImg, srcCol * iw, srcRow * ih, iw, ih, dx + 2, dy + 2, tileW - 4, tileH - 4);
+} else {
+ctx.fillStyle = hsl(${(t.correctIdx * 42 + 190) % 360}, 65%, 32%); ctx.fillRect(dx + 2, dy + 2, tileW - 4, tileH - 4);
+}
+const isRight = t.correctIdx === i; const isSel = puzzleSelectedTileIdx === i;
+ctx.strokeStyle = isSel ? '#facc15' : isRight ? '#4ade80' : 'rgba(255,255,255,0.35)';
+ctx.lineWidth = isSel ? 4 : 2; ctx.strokeRect(dx + 2, dy + 2, tileW - 4, tileH - 4);
+ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'; ctx.fillRect(dx + 6, dy + 6, tileW - 12, 22);
+ctx.fillStyle = isRight ? '#4ade80' : '#fde047'; ctx.font = 'bold 11px JetBrains Mono, monospace';
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(#${t.correctIdx + 1} ${t.label}, dx + tileW / 2, dy + 17);
+ctx.restore();
+}
+}
+​// ENGLISH WORLD
+const WORLD_SCENES = {
+STATION: { title: 'Level 1: Railway Station', bgTop: '#0f172a', bgBot: '#1e293b', npcIcon: '🧳', npcName: 'Passenger', npcOpening: 'Excuse me TT Sir! Where is the Delhi Express, and can I sit here?', chips: ['Please show me your ticket.', 'Your train is on Platform 3.', 'Where are you traveling to?'] },
+ARENA: { title: 'Level 2: English Warrior Arena', bgTop: '#3b0764', bgBot: '#7f1d1d', npcIcon: '👹', npcName: 'English Challenger', npcOpening: 'Halt! Speak confident English or ask a sharp question to defeat me!', chips: ['I am ready to battle you!', 'Why are you blocking my path?', 'Surrender now, my victory is near!'] },
+MARKET: { title: 'Level 3: Airport & Market', bgTop: '#064e3b', bgBot: '#0f172a', npcIcon: '🛂', npcName: 'Officer / Shopkeeper', npcOpening: 'Welcome! How can I help you today? Please show your passport or ask a price.', chips: ['How much does this cost?', 'Here is my passport and boarding pass.', 'Where is the boarding gate?'] }
+};
+let worldLoc = 'STATION'; let worldRole = 'TT'; let worldNpcHp = 3; let worldNpcLine = ''; let worldPlayerLine = ''; let worldHitTimer = 0;
+​function initWorldScene(loc) {
+worldLoc = loc; worldNpcHp = 3; const sc = WORLD_SCENES[loc];
+worldLvlBadge.textContent = 🌍 ${sc.title}; worldNpcLine = sc.npcOpening; worldPlayerLine = ''; worldNextBtn.classList.add('hidden');
+worldLocBtns.forEach((b) => { b.className = b.dataset.world === loc ? 'world-loc-btn rounded-lg bg-teal-600 text-white px-2.5 py-1 text-xs font-bold' : 'world-loc-btn rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold'; });
+worldQuickChips.innerHTML = sc.chips.map((c) => &lt;button type=&quot;button&quot; class=&quot;world-chip rounded-lg bg-teal-950/80 hover:bg-teal-800/70 border border-teal-400/35 px-2.5 py-1 text-[11px] font-semibold text-teal-200 transition&quot;&gt;&quot;${c}&quot;&lt;/button&gt;).join('');
+worldQuickChips.querySelectorAll('.world-chip').forEach((btn, idx) => btn.addEventListener('click', () => { worldInput.value = sc.chips[idx]; submitWorldEnglish(); }));
+worldFeedback.textContent = Role: ${worldRole} — English mein jawab dein ya sawaal poochein!;
+}
+​function submitWorldEnglish() {
+if (state !== 'PLAYING' || gameMode !== 'WORLD') return;
+const text = worldInput.value.trim();
+if (!text) return;
+const words = text.match(/[A-Za-z]+/g) || [];
+if (words.length < 2) { worldFeedback.textContent = '⚠️ Kam se kam 2 English words ka sentence likhein!'; sfxHit(); return; }
+worldPlayerLine = text; worldInput.value = '';
+const isQuestion = text.includes('?') || /^(where|what|when|why|how|who|can|do|did|is|are)\b/i.test(text);
+worldNpcHp = Math.max(0, worldNpcHp - 1); worldHitTimer = 0.45; score += 80; sfxSlash();
+spawnParticles(width * 0.72, height * 0.55, '#2dd4bf', 18, 200);
+if (worldNpcHp === 0) {
+score += 150; sfxVictory(); worldNpcLine = 'Whoa! Your English is unstoppable! Well done!';
+worldFeedback.textContent = 🏆 ${WORLD_SCENES[worldLoc].title} Cleared! (+150 pts); worldNextBtn.classList.remove('hidden');
+} else if (isQuestion) {
+worldNpcLine = worldLoc === 'STATION' ? 'Yes! I am going to Bhopal, here is my ticket.' : 'Good question! Keep speaking confidently!';
+worldFeedback.textContent = ✅ Great English Question! (${3 - worldNpcHp}/3);
+} else {
+worldNpcLine = worldLoc === 'STATION' ? 'Got it, thank you TT Sir!' : 'Strong reply! Keep going!';
+worldFeedback.textContent = ✅ Shabaash! Sahi English reply (${3 - worldNpcHp}/3).;
+}
+updateHud();
+}
+​function drawWorldScene() {
+const sc = WORLD_SCENES[worldLoc];
+const grad = ctx.createLinearGradient(0, 0, 0, height); grad.addColorStop(0, sc.bgTop); grad.addColorStop(1, sc.bgBot);
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+const groundY = height * 0.76;
+ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY, width, height - groundY);
+ctx.fillStyle = '#14b8a6'; ctx.fillRect(0, groundY, width, 3);
+const roleIcon = worldRole === 'TT' ? '👮' : worldRole === 'PASSENGER' ? '🧳' : '⚔️';
+const px = width * 0.24; const py = groundY - 34;
+ctx.font = '46px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(roleIcon, px, py);
+ctx.fillStyle = '#5eead4'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.fillText(YOU (${worldRole}), px, groundY + 18);
+const nx = width * 0.74 + (worldHitTimer > 0 ? 12 : 0); const ny = groundY - 34;
+ctx.font = '48px sans-serif'; ctx.fillText(sc.npcIcon, nx, ny);
+ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.fillText(${sc.npcName} (HP: ${worldNpcHp}/3), nx, groundY + 18);
+​ctx.save();
+const bw = Math.min(width * 0.56, 360); const bx = nx - bw * 0.72; const by = ny - 86;
+ctx.fillStyle = 'rgba(15, 23, 42, 0.92)'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.roundRect(bx, by, bw, 46, 12); ctx.fill(); ctx.stroke();
+ctx.fillStyle = '#ffffff'; ctx.font = '12px Inter, sans-serif'; ctx.textAlign = 'left';
+ctx.fillText(worldNpcLine.slice(0, 56), bx + 12, by + 18);
+if (worldNpcLine.length > 56) ctx.fillText(worldNpcLine.slice(56, 112), bx + 12, by + 34);
+ctx.restore();
+​if (worldPlayerLine) {
+ctx.save();
+const pbw = Math.min(width * 0.45, 280);
+ctx.fillStyle = 'rgba(13, 148, 136, 0.9)'; ctx.beginPath(); ctx.roundRect(px - 40, py - 82, pbw, 32, 10); ctx.fill();
+ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'left';
+ctx.fillText(You: &quot;${worldPlayerLine.slice(0, 38)}&quot;, px - 30, py - 65);
+ctx.restore();
+}
+}
+​// ==========================================
+// HYPER BLITZ (ULTRA-FAST REFLEX & TYPING)
+// ==========================================
+const BLITZ_WORDS = ['ZAP', 'HIT', 'WIN', 'GO', 'FLY', 'MAX', 'ACE', 'POW', 'BOOM', 'FAST', 'JET', 'STAR'];
+let blitzTargets = [];
+let blitzTimeLeft = 45;
+let blitzSpawnTimer = 0;
+​function spawnBlitzTarget() {
+const word = BLITZ_WORDS[Math.floor(Math.random() * BLITZ_WORDS.length)];
+const icons = ['👾', '🛸', '☄️', '⚡', '🎯'];
+blitzTargets.push({
+word,
+icon: icons[Math.floor(Math.random() * icons.length)],
+x: 60 + Math.random() * Math.max(120, width - 120),
+y: 70 + Math.random() * Math.max(100, height - 140),
+vx: (Math.random() - 0.5) * 260,
+vy: (Math.random() - 0.5) * 220,
+r: 28,
+life: 3.2
+});
+}
+​function updateBlitzMode(dt) {
+blitzTimeLeft -= dt;
+blitzTimerEl.textContent = ⏱ ${Math.max(0, Math.ceil(blitzTimeLeft))}s;
+if (blitzTimeLeft <= 0) {
+endGame(true);
+return;
+}
+blitzSpawnTimer -= dt;
+if (blitzSpawnTimer <= 0) {
+spawnBlitzTarget();
+blitzSpawnTimer = 0.55;
+}
+for (let i = blitzTargets.length - 1; i >= 0; i--) {
+const t = blitzTargets[i];
+t.x += t.vx * dt;
+t.y += t.vy * dt;
+if (t.x < 40 || t.x > width - 40) t.vx *= -1;
+if (t.y < 60 || t.y > height - 40) t.vy *= -1;
+t.life -= dt;
+if (t.life <= 0) blitzTargets.splice(i, 1);
+}
+updateParticles(dt);
+updateHud();
+}
+​function blastBlitzTarget(idx) {
+const t = blitzTargets[idx];
+if (!t) return;
+score += 75 * combo;
+combo = Math.min(10, combo + 1);
+maxCombo = Math.max(maxCombo, combo);
+sfxExplosion();
+spawnParticles(t.x, t.y, '#facc15', 20, 260);
+blitzTargets.splice(idx, 1);
+updateHud();
+}
+​function handleBlitzClick(cx, cy) {
+for (let i = blitzTargets.length - 1; i >= 0; i--) {
+const t = blitzTargets[i];
+const dx = cx - t.x; const dy = cy - t.y;
+if (dx * dx + dy * dy <= (t.r + 14) * (t.r + 14)) {
+blastBlitzTarget(i);
+return;
+}
+}
+}
+​function checkBlitzWord() {
+if (state !== 'PLAYING' || gameMode !== 'BLITZ') return;
+const typed = blitzInput.value.trim().toUpperCase();
+if (!typed) return;
+const idx = blitzTargets.findIndex((t) => t.word === typed);
+if (idx !== -1) {
+blastBlitzTarget(idx);
+blitzInput.value = '';
+}
+}
+​function drawBlitzScene() {
+const grad = ctx.createLinearGradient(0, 0, 0, height);
+grad.addColorStop(0, '#09090b');
+grad.addColorStop(1, '#3b0764');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, width, height);
+​for (const t of blitzTargets) {
+ctx.save();
+ctx.translate(t.x, t.y);
+ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
+ctx.beginPath(); ctx.arc(0, 0, t.r + 6, 0, Math.PI * 2); ctx.fill();
+ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+ctx.beginPath(); ctx.arc(0, 0, t.r, 0, Math.PI * 2); ctx.stroke();
+ctx.font = '28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ctx.fillText(t.icon, 0, -4);
+ctx.fillStyle = '#0f172a'; ctx.fillRect(-24, 14, 48, 16);
+ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px JetBrains Mono, monospace';
+ctx.fillText(t.word, 0, 22);
+ctx.restore();
+}
+}
+​// ==========================================
+// LIVE AI BUDDY (CHAT, TRANSLATE & HINT)
+// ==========================================
+const HINDI_ENGLISH_DICT = [
+{ match: ['टिकट', 'ticket', 'dikhao', 'दिखाओ'], en: 'Please show me your ticket.' },
+{ match: ['कहाँ', 'kahan', 'where', 'platform', 'प्लेटफार्म', 'रास्ता'], en: 'Where is Platform 3? / Which way should I go?' },
+{ match: ['तैयार', 'ready', 'taiyar'], en: 'I am ready for the challenge!' },
+{ match: ['मदद', 'madad', 'help', 'bachao'], en: 'Can you please help me?' },
+{ match: ['नाम', 'naam', 'name', 'kaun', 'कौन'], en: 'Who are you, and what is your name?' },
+{ match: ['जाना', 'jaana', 'delhi', 'bhopal'], en: 'I am traveling to Delhi.' },
+{ match: ['पैसे', 'price', 'kitna', 'कितना', 'cost'], en: 'How much does this cost?' },
+{ match: ['जीत', 'jeeta', 'victory', 'win'], en: 'Victory is mine!' },
+{ match: ['पानी', 'water', 'paani'], en: 'Could I have some water, please?' },
+{ match: ['धन्यवाद', 'shukriya', 'thanks'], en: 'Thank you very much!' }
+];
+​function appendLiveAiMsg(sender, text, colorCls = 'text-slate-200') {
+const div = document.createElement('div');
+div.innerHTML = &lt;span class=&quot;font-bold ${sender === &#39;AI&#39; ? &#39;text-violet-300&#39; : &#39;text-emerald-300&#39;}&quot;&gt;${sender}:&lt;/span&gt; &lt;span class=&quot;${colorCls}&quot;&gt;${text}&lt;/span&gt;;
+liveAiMessages.appendChild(div);
+liveAiMessages.scrollTop = liveAiMessages.scrollHeight;
+}
+​function translateToEnglish(raw) {
+const lower = raw.toLowerCase();
+for (const item of HINDI_ENGLISH_DICT) {
+if (item.match.some((k) => lower.includes(k))) {
+return 🌐 English Translation: &quot;${item.en}&quot;;
+}
+}
+return 🌐 English Tip: &quot;${raw}&quot; ko English mein bolne ke liye simple structure use karein — e.g. &quot;I want to...&quot; ya &quot;Could you please...?&quot; (Jaise: &quot;Please help me&quot; / &quot;Where is this?&quot;);
+}
+​function getContextLiveHint() {
+if (gameMode === 'PLANE') return 💡 Udaan Hint: Vocab Shot mein &quot;${currentPlaneVocab.word}&quot; (${currentPlaneVocab.meaning}) type karne par Triple Super Shot chalega!;
+if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') {
+const w = getActiveWaves()[yoddhaWaveIdx];
+return w ? 💡 Battle Hint: Sahi jawab hai &quot;${w.hint}&quot; (Expected: ${w.expected}) : '💡 Sabhi waves clear ho chuki hain!';
+}
+if (gameMode === 'RUNNER') return '💡 Runner Hint: Dushman ke sar ke upar likha CAPITAL word type karein ya ⬆️ JUMP karein!';
+if (gameMode === 'ELECTRO') {
+const empty = electroSlots.find((s) => !s.installed);
+return empty ? 💡 Electro Hint: &quot;${empty.name}&quot; select karke &quot;${empty.label}&quot; slot par lagayein! : '💡 Sabhi parts lag gaye hain! Safe Voltage (5V-12V) par ⚡ SUPPLY POWER dabaiye.';
+}
+if (gameMode === 'PUZZLE') return 💡 Puzzle Hint: Answer &quot;${puzzleTargetAnswer}&quot; ke tukde jodein aur Photo tiles ko #1, #2... kram mein swap karein!;
+if (gameMode === 'WORLD') return 💡 English World Hint: Quick chip par click karein ya likhein: &quot;${WORLD_SCENES[worldLoc].chips[0]}&quot;;
+return '💡 Hyper Blitz Hint: Targets par tezi se click karein ya unke niche likha 3-4 letter word type karein!';
+}
+​function handleLiveAiSend(forceTranslate = false) {
+const q = liveAiInput.value.trim();
+if (!q) {
+if (forceTranslate) appendLiveAiMsg('AI', 'Koi Hindi ya Hinglish line likhein, main turant English mein translate kar dunga!');
+return;
+}
+appendLiveAiMsg('You', q);
+liveAiInput.value = '';
+if (forceTranslate || /translate|english|matlab|kaise bole|trans/i.test(q) || /[^\x00-\x7F]/.test(q)) {
+appendLiveAiMsg('AI', translateToEnglish(q), 'text-sky-200');
+} else if (/hint|madad|help|kya karu|batao/i.test(q)) {
+appendLiveAiMsg('AI', getContextLiveHint(), 'text-amber-200');
+} else {
+appendLiveAiMsg('AI', ${getContextLiveHint()} Aur agar kisi sentence ka English translation chahiye toh &quot;🌐 Translate to English&quot; dabaiye!, 'text-violet-100');
+}
+}
+​function getActiveWaves() { return gameMode === 'PDFQUIZ' ? customPdfWaves : YODDHA_WAVES; }
+​function switchMenuTab(mode) {
+gameMode = mode;
+const activeCls = 'rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition bg-gradient-to-r text-white shadow ';
+const idleCls = 'rounded-xl py-2 px-1 text-[11px] sm:text-xs font-black transition text-slate-300 hover:text-white';
+​tabPlane.className = mode === 'PLANE' ? activeCls + 'from-sky-500 to-blue-600' : idleCls;
+tabYoddha.className = mode === 'YODDHA' ? activeCls + 'from-amber-500 to-rose-600' : idleCls;
+tabRunner.className = mode === 'RUNNER' ? activeCls + 'from-emerald-500 to-teal-600' : idleCls;
+tabPdfQuiz.className = mode === 'PDFQUIZ' ? activeCls + 'from-fuchsia-500 to-purple-600' : idleCls;
+tabElectro.className = mode === 'ELECTRO' ? activeCls + 'from-indigo-500 to-cyan-600' : idleCls;
+tabPuzzle.className = mode === 'PUZZLE' ? activeCls + 'from-pink-500 to-rose-600' : idleCls;
+tabWorld.className = mode === 'WORLD' ? activeCls + 'from-teal-500 to-emerald-600' : idleCls;
+tabBlitz.className = mode === 'BLITZ' ? activeCls + 'from-yellow-500 to-orange-600' : idleCls;
+​postgameAnalysis.classList.add('hidden'); gameoverStats.classList.add('hidden'); resumeBtn.classList.add('hidden'); pdfSetupBox.classList.add('hidden');
+​if (mode === 'PLANE') {
+modeBadge.textContent = '✈️ DESI SKY STUNT + VOCAB'; overlayTitle.textContent = 'UDAAN CHAOS';
+overlaySubtitle.textContent = 'Fly your stunt plane through flying auto-rickshaws, UFOs & thunderclouds. Type vocabulary words to fire Super Shots!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '🚀 TAKE OFF!';
+} else if (mode === 'YODDHA') {
+modeBadge.textContent = '⚔️ CODING BATTLE + AI GURU'; overlayTitle.textContent = 'CODE YODDHA';
+overlaySubtitle.textContent = 'Har mushkil ko harane ke liye sahi code likhein! 🤖 AI Guru aapko code samjhayega.';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '⚔️ ENTER BATTLE!';
+} else if (mode === 'RUNNER') {
+modeBadge.textContent = '🏃 ENDLESS WORD COMBAT'; overlayTitle.textContent = 'FIGHTER RUNNER';
+overlaySubtitle.textContent = 'Dushman yoddhaon ke upar likha WORD type karke unhe hara dein!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '🏃 START RUNNING!';
+} else if (mode === 'PDFQUIZ') {
+modeBadge.textContent = '📄 PDF / AI NOTES -> BATTLE'; overlayTitle.textContent = 'PDF QUIZ YODDHA';
+overlaySubtitle.textContent = 'PDF upload karein ya notes paste karein aur questions ke jawab dekar dushmanon ko harayein!';
+pdfSetupBox.classList.remove('hidden'); controlsBox.classList.add('hidden'); startBtn.textContent = '⚔️ FIGHT WITH QUESTIONS!';
+} else if (mode === 'ELECTRO') {
+modeBadge.textContent = '🔌 AI LEVELS + RAW MATERIALS LAB'; overlayTitle.textContent = 'ELECTRO HARDWARE LAB';
+overlaySubtitle.textContent = 'Computer, Mobile & Software parts jodein, AI levels paar karein, aur Sand-to-Chip fabrication dekhein!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '🔌 OPEN LAB!';
+} else if (mode === 'PUZZLE') {
+modeBadge.textContent = '🧩 PHOTO + PDF ANSWER PUZZLE'; overlayTitle.textContent = 'PHOTO & WORD PUZZLE LAB';
+overlaySubtitle.textContent = 'Photo tiles swap karein aur PDF Q&A ke tukde jodkar English words/answers banayein!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '🧩 START PUZZLE!';
+} else if (mode === 'WORLD') {
+modeBadge.textContent = '🌍 ENGLISH ROLEPLAY & WARRIOR CONVERSATION'; overlayTitle.textContent = 'ENGLISH WORLD';
+overlaySubtitle.textContent = 'Railway Station par TT banein, Warrior Arena mein English bolkar yuddh ladein!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '🌍 ENTER WORLD!';
+} else {
+modeBadge.textContent = '⚡ ULTRA-FAST 45s REFLEX BLITZ'; overlayTitle.textContent = 'HYPER BLITZ';
+overlaySubtitle.textContent = 'Tez rफ़्तार game! 45 second mein tezi se ghoomte targets par tap karein ya unka short word type karke mega combo banayein!';
+controlsBox.classList.remove('hidden'); startBtn.textContent = '⚡ START BLITZ!';
+}
+}
+​function resizeCanvas() {
+const rect = canvas.parentElement.getBoundingClientRect();
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+width = Math.max(300, rect.width); height = Math.max(165, rect.height);
+canvas.width = Math.floor(width * dpr); canvas.height = Math.floor(height * dpr);
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+plane.x = Math.min(130, Math.max(70, width * 0.16));
+if (plane.y > height - 40) plane.y = height * 0.5;
+initScenery();
+if (state !== 'PLAYING') draw();
+}
+​function initScenery() {
+bgClouds = [];
+for (let i = 0; i < 10; i++) bgClouds.push({ x: Math.random() * width, y: Math.random() * (height * 0.8), scale: 0.6 + Math.random() * 1.1, speed: 25 + Math.random() * 45, alpha: 0.25 + Math.random() * 0.35 });
+stars = [];
+for (let i = 0; i < 45; i++) stars.push({ x: Math.random() * width, y: Math.random() * (height * 0.7), r: 0.8 + Math.random() * 1.8, twinkle: Math.random() * Math.PI * 2 });
+}
+​function nextPlaneVocab() {
+currentPlaneVocab = PLANE_VOCAB[Math.floor(Math.random() * PLANE_VOCAB.length)];
+planeVocabWordEl.textContent = currentPlaneVocab.word;
+planeVocabMeaningEl.textContent = (${currentPlaneVocab.meaning});
+planeVocabInput.value = '';
+}
+​function resetGame() {
+score = 0; combo = 1; maxCombo = 1; comboTimer = 0; hp = 3; maxHp = 4; nitro = 100; invulnTimer = 0; shakeTimer = 0; fireCooldown = 0; distance = 0;
+activeChaos = null; chaosTimer = 0; nextChaosIn = 12; chaosBanner.classList.add('hidden');
+plane.x = Math.min(130, Math.max(70, width * 0.16)); plane.y = height * 0.48; plane.vy = 0; plane.angle = 0; plane.radius = plane.baseRadius;
+obstacles = []; pickups = []; rings = []; bullets = []; particles = []; obstacleTimer = 1.0; pickupTimer = 1.5; ringTimer = 3.2;
+if (gameMode === 'PLANE') nextPlaneVocab();
+yoddhaWaveIdx = 0; yoddhaMistakes = []; yoddhaLearnClaimedWave = -1; yoddhaAnim = { slashTimer: 0, slashWeapon: '', enemyHitTimer: 0, heroHitTimer: 0 };
+if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') loadYoddhaWave(0);
+runnerEnemies = []; runnerSpawnTimer = 0.8; runnerDefeatedCount = 0; runnerHeroYOffset = 0; runnerHeroVy = 0; runnerDashTimer = 0; runnerDefeatedEl.textContent = 'Defeated: 0'; runnerInput.value = '';
+if (gameMode === 'ELECTRO') resetElectroBoard(false);
+if (gameMode === 'PUZZLE') initPuzzleLevel(1);
+if (gameMode === 'WORLD') initWorldScene('STATION');
+if (gameMode === 'BLITZ') { blitzTargets = []; blitzTimeLeft = 45; blitzSpawnTimer = 0.2; blitzInput.value = ''; }
+updateHud();
+}
+​function loadYoddhaWave(idx) {
+const waves = getActiveWaves(); const wave = waves[idx];
+yoddhaTimer = wave.timeLimit; wavePill.textContent = ⚔️ Wave ${idx + 1}/${waves.length};
+consoleBadge.textContent = gameMode === 'PDFQUIZ' ? 'PDF Question' : 'Mission';
+codePromptEl.textContent = wave.prompt; hintBox.textContent = 💡 Hint: ${wave.hint}; hintBox.classList.add('hidden');
+aiAssistantText.textContent = wave.aiGuide; aiDeepDive.textContent = 📖 Deep Dive: ${wave.learnMore}; aiDeepDive.classList.add('hidden');
+aiAssistantBox.classList.remove('hidden'); learnMoreBtn.disabled = false; learnMoreBtn.textContent = '📚 Learn More (+30 Pts & +1 ❤️)';
+codeInput.value = ''; codeInput.placeholder = gameMode === 'PDFQUIZ' ? 'Sahi answer yahan likhein...' : Type: ${wave.expected};
+codeFeedback.textContent = 'Sahi jawab/code likhne par Yoddha weapon chalayega aur dushman ko maarega!'; codeFeedback.className = 'text-xs font-medium text-slate-400 min-h-[18px]';
+timerBadge.textContent = ⏱ ${Math.ceil(yoddhaTimer)}s;
+}
+​function updateHud() {
+scoreEl.textContent = Math.floor(score);
+if (score > bestScore) { bestScore = Math.floor(score); bestEl.textContent = bestScore; try { localStorage.setItem('udaan_chaos_best', String(bestScore)); } catch (e) {} }
+if (combo > 1) { comboBadge.textContent = x${combo}; comboBadge.classList.remove('hidden'); } else comboBadge.classList.add('hidden');
+let hearts = ''; for (let i = 0; i < Math.max(3, hp); i++) hearts += i < hp ? '❤️' : '🖤';
+hpHearts.textContent = hearts; nitroBar.style.width = ${Math.max(0, Math.min(100, nitro))}%;
+}
+​function spawnParticles(x, y, color, count = 12, speed = 180) {
+for (let i = 0; i < count; i++) {
+const ang = Math.random() * Math.PI * 2; const spd = (0.3 + Math.random() * 0.9) * speed;
+particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.35 + Math.random() * 0.4, maxLife: 0.75, size: 2.5 + Math.random() * 4.5, color });
+}
+}
+​function spawnObstacle() {
+const types = ['AUTO', 'UFO', 'CLOUD']; const type = types[Math.floor(Math.random() * types.length)];
+const y = 60 + Math.random() * (height - 130); const speedBase = 230 + Math.min(260, score * 0.08);
+obstacles.push({ type, x: width + 60, y, baseY: y, vx: speedBase + (type === 'UFO' ? 70 : 0), phase: Math.random() * Math.PI * 2, radius: type === 'CLOUD' ? 30 : 24, hp: type === 'UFO' ? 2 : 1 });
+}
+​function spawnPickup() {
+const isChai = Math.random() < 0.25;
+pickups.push({ type: isChai ? 'CHAI' : 'SAMOSA', x: width + 40, y: 65 + Math.random() * (height - 130), vx: 200 + Math.min(180, score * 0.05), radius: 18, bob: Math.random() * Math.PI * 2 });
+}
+​function spawnRing() { rings.push({ x: width + 50, y: 90 + Math.random() * (height - 180), vx: 210 + Math.min(160, score * 0.05), radius: 36, passed: false }); }
+​function fireBullet(isSuper = false) {
+if (!isSuper && fireCooldown > 0) return;
+const isMirchiRain = activeChaos && activeChaos.id === 'MIRCHI_RAIN';
+if (!isSuper) fireCooldown = isMirchiRain ? 0.09 : 0.24;
+if (isSuper) { [-90, 0, 90].forEach((vy) => bullets.push({ x: plane.x + plane.radius + 10, y: plane.y, vx: 720, vy, radius: 9, superShot: true })); sfxPickup(); }
+else { bullets.push({ x: plane.x + plane.radius + 8, y: plane.y + 2, vx: 640, vy: isMirchiRain ? (Math.random() - 0.5) * 90 : 0, radius: 7, superShot: false }); sfxShoot(); }
+}
+​function checkPlaneVocabSubmit() {
+if (state !== 'PLAYING' || gameMode !== 'PLANE') return;
+if (planeVocabInput.value.trim().toUpperCase() === currentPlaneVocab.word) {
+fireBullet(true); score += 120 * combo; nitro = Math.min(100, nitro + 25); spawnParticles(plane.x + 20, plane.y, '#38bdf8', 16, 200); nextPlaneVocab(); updateHud();
+}
+}
+​function triggerChaos() {
+const chosen = CHAOS_MODES[Math.floor(Math.random() * CHAOS_MODES.length)];
+activeChaos = chosen; chaosTimer = 8.5; chaosNameEl.textContent = chosen.label; chaosBanner.classList.remove('hidden'); sfxChaos();
+if (chosen.id === 'GIANT_PLANE') plane.radius = plane.baseRadius * 1.75;
+}
+​function endChaos() { activeChaos = null; plane.radius = plane.baseRadius; chaosBanner.classList.add('hidden'); nextChaosIn = 13 + Math.random() * 6; }
+​function takeDamage() {
+if (gameMode === 'PLANE' && (invulnTimer > 0 || (activeChaos && activeChaos.id === 'GIANT_PLANE'))) return;
+hp -= 1; combo = 1; invulnTimer = 1.4; shakeTimer = 0.3; sfxHit();
+if (gameMode === 'PLANE') spawnParticles(plane.x, plane.y, '#ef4444', 20, 240);
+else if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') { yoddhaAnim.heroHitTimer = 0.5; spawnParticles(width * 0.24, height * 0.62, '#ef4444', 20, 220); }
+else spawnParticles(width * 0.18, height * 0.68, '#ef4444', 20, 220);
+updateHud();
+if (hp <= 0) endGame(false);
+}
+​function renderPostGameAnalysis() {
+if (gameMode !== 'YODDHA' && gameMode !== 'PDFQUIZ') { postgameAnalysis.classList.add('hidden'); return; }
+postgameAnalysis.classList.remove('hidden'); postgameLearnBtn.disabled = false; postgameLearnBtn.textContent = '📚 Learn & +50 Pts';
+analysisList.innerHTML = yoddhaMistakes.length === 0
+? &lt;div class=&quot;text-emerald-300 font-semibold&quot;&gt;🌟 Ekdum Shandaar! Aapne poore game mein ek bhi galti nahi ki!&lt;/div&gt;
+: yoddhaMistakes.map((m, idx) => &lt;div class=&quot;rounded-xl bg-slate-900/80 border border-white/10 p-2&quot;&gt;&lt;div class=&quot;font-bold text-amber-300&quot;&gt;${idx + 1}. Wave ${m.wave} (${m.enemy})&lt;/div&gt;&lt;div class=&quot;text-rose-300 font-mono-code&quot;&gt;Aapne likha: ${m.typed || &#39;(khaali)&#39;}&lt;/div&gt;&lt;div class=&quot;text-emerald-300 font-mono-code&quot;&gt;Sahi jawab: ${m.expected}&lt;/div&gt;&lt;div class=&quot;text-slate-300 mt-0.5&quot;&gt;🤖 ${m.reason}&lt;/div&gt;&lt;/div&gt;).join('');
+}
+​function endGame(victory = false) {
+state = victory ? 'VICTORY' : 'GAMEOVER';
+chaosBanner.classList.add('hidden'); touchControls.classList.add('hidden'); planeVocabBar.classList.add('hidden');
+codeConsole.classList.add('hidden'); runnerConsole.classList.add('hidden'); electroConsole.classList.add('hidden');
+puzzleConsole.classList.add('hidden'); worldConsole.classList.add('hidden'); blitzConsole.classList.add('hidden');
+pauseBtn.classList.add('hidden'); wavePill.classList.add('hidden');
+​const waves = getActiveWaves();
+if (gameMode === 'PLANE') { overlayTitle.textContent = 'CRASH LANDING!'; overlaySubtitle.textContent = 'Your desi stunt plane went out in a blaze of samosas!'; statRightLabel.textContent = 'Max Combo'; finalComboEl.textContent = x${maxCombo}; startBtn.textContent = '🔄 FLY AGAIN!'; }
+else if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') {
+if (victory) { sfxVictory(); overlayTitle.textContent = gameMode === 'PDFQUIZ' ? '🏆 PDF QUIZ VICTORY!' : '🏆 YODDHA VICTORY!'; overlaySubtitle.textContent = 'Shabaash! Sabhi dushmanon ko hara diya!'; }
+else { overlayTitle.textContent = 'DEFEATED IN BATTLE!'; overlaySubtitle.textContent = 'Niche AI Post-Game Mistake Analysis dekhein!'; }
+statRightLabel.textContent = 'Waves Cleared'; finalComboEl.textContent = ${Math.min(yoddhaWaveIdx, waves.length)}/${waves.length}; startBtn.textContent = '⚔️ PLAY AGAIN!';
+} else if (gameMode === 'BLITZ') {
+sfxVictory(); overlayTitle.textContent = '⚡ HYPER BLITZ COMPLETE!'; overlaySubtitle.textContent = '45 seconds mein aapne zabardast speed dikhayi!';
+statRightLabel.textContent = 'Max Combo'; finalComboEl.textContent = x${maxCombo}; startBtn.textContent = '⚡ PLAY BLITZ AGAIN!';
+} else {
+overlayTitle.textContent = 'RUNNER KNOCKED OUT!'; overlaySubtitle.textContent = 'Dushman yoddhaon ne rok liya!';
+statRightLabel.textContent = 'Warriors Defeated'; finalComboEl.textContent = ${runnerDefeatedCount}; startBtn.textContent = '🏃 RUN AGAIN!';
+}
+​finalScoreEl.textContent = Math.floor(score); gameoverStats.classList.remove('hidden'); renderPostGameAnalysis();
+resumeBtn.classList.add('hidden'); startBtn.classList.remove('hidden'); overlay.classList.remove('hidden'); resizeCanvas();
+}
+​function startGame() {
+ensureAudio(); overlay.classList.add('hidden'); gameoverStats.classList.add('hidden'); postgameAnalysis.classList.add('hidden'); pauseBtn.classList.remove('hidden');
+codeConsole.classList.add('hidden'); planeVocabBar.classList.add('hidden'); runnerConsole.classList.add('hidden'); electroConsole.classList.add('hidden');
+puzzleConsole.classList.add('hidden'); worldConsole.classList.add('hidden'); blitzConsole.classList.add('hidden');
+touchControls.classList.add('hidden'); wavePill.classList.add('hidden'); hpWrap.classList.remove('hidden');
+​if (gameMode === 'PLANE') { nitroWrap.classList.remove('hidden'); touchControls.classList.remove('hidden'); planeVocabBar.classList.remove('hidden'); }
+else if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') { nitroWrap.classList.add('hidden'); wavePill.classList.remove('hidden'); codeConsole.classList.remove('hidden'); }
+else if (gameMode === 'RUNNER') { nitroWrap.classList.add('hidden'); runnerConsole.classList.remove('hidden'); }
+else if (gameMode === 'ELECTRO') { nitroWrap.classList.add('hidden'); hpWrap.classList.add('hidden'); electroConsole.classList.remove('hidden'); }
+else if (gameMode === 'PUZZLE') { nitroWrap.classList.add('hidden'); hpWrap.classList.add('hidden'); puzzleConsole.classList.remove('hidden'); }
+else if (gameMode === 'WORLD') { nitroWrap.classList.add('hidden'); hpWrap.classList.add('hidden'); worldConsole.classList.remove('hidden'); }
+else { nitroWrap.classList.add('hidden'); hpWrap.classList.add('hidden'); blitzConsole.classList.remove('hidden'); }
+​resizeCanvas(); resetGame(); state = 'PLAYING';
+if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') setTimeout(() => codeInput.focus(), 60);
+if (gameMode === 'RUNNER') setTimeout(() => runnerInput.focus(), 60);
+if (gameMode === 'WORLD') setTimeout(() => worldInput.focus(), 60);
+if (gameMode === 'BLITZ') setTimeout(() => blitzInput.focus(), 60);
+​lastTime = performance.now();
+if (rafId) cancelAnimationFrame(rafId);
+rafId = requestAnimationFrame(loop);
+}
+​function pauseGame() {
+if (state !== 'PLAYING') return;
+state = 'PAUSED'; overlayTitle.textContent = 'GAME PAUSED'; overlaySubtitle.textContent = 'Thoda aaram karein, ya upar tab badalkar dusra game khel sakte hain.';
+gameoverStats.classList.add('hidden'); postgameAnalysis.classList.add('hidden'); startBtn.textContent = '🔄 RESTART'; resumeBtn.classList.remove('hidden'); overlay.classList.remove('hidden');
+}
+​function resumeGame() {
+if (state !== 'PAUSED') return;
+ensureAudio(); state = 'PLAYING'; overlay.classList.add('hidden');
+lastTime = performance.now();
+if (rafId) cancelAnimationFrame(rafId);
+rafId = requestAnimationFrame(loop);
+}
+​function submitYoddhaCode() {
+if (state !== 'PLAYING' || (gameMode !== 'YODDHA' && gameMode !== 'PDFQUIZ')) return;
+const val = codeInput.value; const waves = getActiveWaves(); const wave = waves[yoddhaWaveIdx];
+if (!val.trim()) { codeFeedback.textContent = '⚠️ Pehle answer / code likhein!'; codeFeedback.className = 'text-xs font-semibold text-amber-300 min-h-[18px]'; return; }
+if (wave.validate(val)) {
+sfxSlash(); const timeBonus = Math.ceil(yoddhaTimer * 10); score += (200 + timeBonus) * combo; combo = Math.min(6, combo + 1); maxCombo = Math.max(maxCombo, combo);
+yoddhaAnim.slashTimer = 0.65; yoddhaAnim.slashWeapon = wave.weapon; yoddhaAnim.enemyHitTimer = 0.65; shakeTimer = 0.25;
+spawnParticles(width * 0.75, height * 0.58, '#facc15', 26, 260);
+codeFeedback.textContent = ✅ Sahi Jawab! ${wave.weapon} ne ${wave.enemyName} ko maar diya! (+${200 + timeBonus} pts); codeFeedback.className = 'text-xs font-bold text-emerald-400 min-h-[18px]';
+updateHud(); yoddhaWaveIdx += 1;
+if (yoddhaWaveIdx >= waves.length) setTimeout(() => { if (state === 'PLAYING' && (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ')) endGame(true); }, 650);
+else setTimeout(() => { if (state === 'PLAYING' && (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ')) loadYoddhaWave(yoddhaWaveIdx); }, 650);
+} else {
+const reason = wave.explainError(val);
+yoddhaMistakes.push({ wave: yoddhaWaveIdx + 1, enemy: wave.enemyName, typed: val.trim(), expected: wave.expected, reason });
+aiAssistantBox.classList.remove('hidden'); aiAssistantText.textContent = ❌ Galti: ${reason};
+codeFeedback.textContent = ❌ ${reason}; codeFeedback.className = 'text-xs font-bold text-rose-400 min-h-[18px]';
+takeDamage();
+}
+}
+​function spawnRunnerEnemy() {
+const word = RUNNER_WORDS[Math.floor(Math.random() * RUNNER_WORDS.length)];
+const icons = ['🥷', '👹', '🤖', '⚔️', '🧌'];
+runnerEnemies.push({ word, icon: icons[Math.floor(Math.random() * icons.length)], x: width + 60, speed: 135 + Math.min(180, runnerDefeatedCount * 8) });
+}
+​function checkRunnerWord() {
+if (state !== 'PLAYING' || gameMode !== 'RUNNER') return;
+const typed = runnerInput.value.trim().toUpperCase();
+if (!typed) return;
+const idx = runnerEnemies.findIndex((e) => e.word === typed);
+if (idx !== -1) {
+const target = runnerEnemies[idx]; runnerSlashTargetX = target.x; runnerDashTimer = 0.28; sfxSlash();
+spawnParticles(target.x, height * 0.68, '#facc15', 22, 240); runnerEnemies.splice(idx, 1);
+runnerDefeatedCount += 1; combo = Math.min(8, combo + 1); score += 100 * combo;
+runnerDefeatedEl.textContent = Defeated: ${runnerDefeatedCount}; runnerInput.value = ''; updateHud();
+}
+}
+​function updatePlaneMode(dt) {
+const isGravityFlip = activeChaos && activeChaos.id === 'GRAVITY_FLIP'; const isTurboStorm = activeChaos && activeChaos.id === 'TURBO_STORM';
+const isGiant = activeChaos && activeChaos.id === 'GIANT_PLANE'; const isMirchiRain = activeChaos && activeChaos.id === 'MIRCHI_RAIN';
+const usingNitro = keys.nitro && nitro > 0;
+if (usingNitro) nitro = Math.max(0, nitro - dt * 32); else nitro = Math.min(100, nitro + dt * 14);
+const speedMult = (usingNitro ? 1.75 : 1) * (isTurboStorm ? 1.45 : 1);
+distance += dt * 100 * speedMult; score += dt * 18 * combo * speedMult;
+if (combo > 1) { comboTimer -= dt; if (comboTimer <= 0) combo = 1; }
+if (invulnTimer > 0) invulnTimer -= dt; if (shakeTimer > 0) shakeTimer -= dt; if (fireCooldown > 0) fireCooldown -= dt;
+if (activeChaos) { chaosTimer -= dt; if (chaosTimer <= 0) endChaos(); } else { nextChaosIn -= dt; if (nextChaosIn <= 0) triggerChaos(); }
+const gravDir = isGravityFlip ? -1 : 1; let climbInput = keys.up; let diveInput = keys.down;
+if (keys.pointerDown && pointerY !== null) { if (pointerY < plane.y - 14) climbInput = true; else if (pointerY > plane.y + 14) diveInput = true; }
+if (climbInput) plane.vy -= 1350 * dt * gravDir; else if (diveInput) plane.vy += 1350 * dt * gravDir; else plane.vy += 520 * dt * gravDir;
+plane.vy *= Math.pow(0.06, dt); plane.vy = Math.max(-460, Math.min(460, plane.vy)); plane.y += plane.vy * dt;
+if (plane.y < plane.radius + 10) { plane.y = plane.radius + 10; plane.vy = 0; } else if (plane.y > height - plane.radius - 10) { plane.y = height - plane.radius - 10; plane.vy = 0; }
+plane.angle = Math.max(-0.48, Math.min(0.48, plane.vy * 0.0012));
+if (Math.random() < (usingNitro ? 0.95 : 0.45)) particles.push({ x: plane.x - plane.radius, y: plane.y + (Math.random() - 0.5) * 8, vx: -140 * speedMult, vy: (Math.random() - 0.5) * 35, life: 0.25, maxLife: 0.25, size: usingNitro ? 6 : 3.5, color: usingNitro ? '#38bdf8' : '#fde047' });
+if (keys.fire || isMirchiRain) fireBullet(false);
+for (const c of bgClouds) { c.x -= c.speed * speedMult * dt; if (c.x < -120) { c.x = width + 120; c.y = Math.random() * (height * 0.8); } }
+obstacleTimer -= dt * speedMult; if (obstacleTimer <= 0) { spawnObstacle(); obstacleTimer = Math.max(0.48, 1.35 - Math.min(0.7, score * 0.00025)); }
+pickupTimer -= dt * speedMult; if (pickupTimer <= 0) { spawnPickup(); pickupTimer = isTurboStorm ? 0.55 : 1.35; }
+ringTimer -= dt * speedMult; if (ringTimer <= 0) { spawnRing(); ringTimer = 3.6; }
+for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; if (b.x > width + 30 || b.y < -20 || b.y > height + 20) bullets.splice(i, 1); }
+for (let i = obstacles.length - 1; i >= 0; i--) {
+const o = obstacles[i]; o.x -= o.vx * speedMult * dt; o.phase += dt * 4; if (o.type === 'UFO') o.y = o.baseY + Math.sin(o.phase) * 42;
+let destroyed = false;
+for (let j = bullets.length - 1; j >= 0; j--) {
+const b = bullets[j]; const dx = b.x - o.x; const dy = b.y - o.y;
+if (dx * dx + dy * dy < (o.radius + b.radius) * (o.radius + b.radius)) {
+if (!b.superShot) bullets.splice(j, 1); o.hp -= b.superShot ? 3 : 1; spawnParticles(b.x, b.y, '#fb923c', 6, 120);
+if (o.hp <= 0) { score += 60 * combo; sfxExplosion(); spawnParticles(o.x, o.y, '#f97316', 16, 220); obstacles.splice(i, 1); destroyed = true; break; }
+}
+}
+if (destroyed) continue;
+const dx = plane.x - o.x; const dy = plane.y - o.y; const hitDist = plane.radius + o.radius - 6;
+if (dx * dx + dy * dy < hitDist * hitDist) { if (isGiant) { score += 100 * combo; sfxExplosion(); spawnParticles(o.x, o.y, '#facc15', 18, 250); obstacles.splice(i, 1); } else { obstacles.splice(i, 1); takeDamage(); } continue; }
+if (o.x < -80) obstacles.splice(i, 1);
+}
+for (let i = pickups.length - 1; i >= 0; i--) {
+const p = pickups[i]; p.x -= p.vx * speedMult * dt; p.bob += dt * 5; const py = p.y + Math.sin(p.bob) * 8;
+if ((plane.x - p.x)  2 + (plane.y - py)  2 < (plane.radius + p.radius)  2) {
+if (p.type === 'CHAI') { hp = Math.min(maxHp, hp + 1); nitro = Math.min(100, nitro + 35); score += 80 * combo; } else { score += 50 * combo; nitro = Math.min(100, nitro + 12); }
+sfxPickup(); spawnParticles(p.x, py, '#fde047', 10, 150); pickups.splice(i, 1); continue;
+}
+if (p.x < -50) pickups.splice(i, 1);
+}
+for (let i = rings.length - 1; i >= 0; i--) {
+const r = rings[i]; r.x -= r.vx * speedMult * dt;
+if (!r.passed && Math.abs(plane.x - r.x) < 20 && Math.abs(plane.y - r.y) < r.radius + 10) { r.passed = true; combo = Math.min(8, combo + 1); maxCombo = Math.max(maxCombo, combo); comboTimer = 6.5; score += 100 * combo; sfxRing(); spawnParticles(r.x, r.y, '#e879f9', 14, 180); }
+if (r.x < -60) rings.splice(i, 1);
+}
+updateParticles(dt); updateHud();
+}
+​function updateYoddhaMode(dt) {
+if (shakeTimer > 0) shakeTimer -= dt; if (yoddhaAnim.slashTimer > 0) yoddhaAnim.slashTimer -= dt;
+if (yoddhaAnim.enemyHitTimer > 0) yoddhaAnim.enemyHitTimer -= dt; if (yoddhaAnim.heroHitTimer > 0) yoddhaAnim.heroHitTimer -= dt;
+const waves = getActiveWaves();
+if (yoddhaWaveIdx < waves.length && yoddhaAnim.enemyHitTimer <= 0) {
+yoddhaTimer -= dt; timerBadge.textContent = ⏱ ${Math.max(0, Math.ceil(yoddhaTimer))}s;
+if (yoddhaTimer <= 0) {
+const wave = waves[yoddhaWaveIdx]; yoddhaTimer = wave.timeLimit;
+yoddhaMistakes.push({ wave: yoddhaWaveIdx + 1, enemy: wave.enemyName, typed: '(Time Out)', expected: wave.expected, reason: 'Samay samapt.' });
+codeFeedback.textContent = ⏰ Time up!; codeFeedback.className = 'text-xs font-bold text-rose-400 min-h-[18px]'; takeDamage();
+}
+}
+updateParticles(dt);
+}
+​function updateRunnerMode(dt) {
+if (shakeTimer > 0) shakeTimer -= dt; if (runnerDashTimer > 0) runnerDashTimer -= dt; distance += dt * 220; score += dt * 12;
+if (runnerHeroYOffset < 0 || runnerHeroVy < 0) { runnerHeroVy += 980 * dt; runnerHeroYOffset += runnerHeroVy * dt; if (runnerHeroYOffset >= 0) { runnerHeroYOffset = 0; runnerHeroVy = 0; } }
+runnerSpawnTimer -= dt; if (runnerSpawnTimer <= 0) { spawnRunnerEnemy(); runnerSpawnTimer = Math.max(1.4, 2.7 - runnerDefeatedCount * 0.04); }
+const heroX = width * 0.16;
+for (let i = runnerEnemies.length - 1; i >= 0; i--) { const e = runnerEnemies[i]; e.x -= e.speed * dt; if (e.x <= heroX + 26) { runnerEnemies.splice(i, 1); if (runnerHeroYOffset < -55) score += 30; else takeDamage(); } }
+updateParticles(dt); updateHud();
+}
+​function updateElectroMode(dt) {
+if (shakeTimer > 0) shakeTimer -= dt;
+const spec = getLevelSpec(electroLevel);
+const activeFlow = electroPowerOn && electroVoltage >= 3 && electroSlots.some((s) => s.installed);
+if (activeFlow) {
+const flowSpeed = (electroVoltage * 0.06 + electroCurrent * 0.08);
+for (const el of electroElectrons) {
+el.t = (el.t + dt * flowSpeed) % 1;
+}
+electroStoredCharge = Math.min(100, electroStoredCharge + dt * (electroCurrent * 6.5));
+if (electroVoltage <= spec.maxSafeVolt) {
+electroFanAngle += dt * (electroVoltage * 1.4);
+}
+} else {
+electroStoredCharge = Math.max(0, electroStoredCharge - dt * 12);
+}
+updateParticles(dt);
+}
+​function updateParticles(dt) {
+for (let i = particles.length - 1; i >= 0; i--) { const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) particles.splice(i, 1); }
+}
+​function drawSky() {
+const cycle = (Math.sin(distance * 0.0005) + 1) * 0.5;
+const grad = ctx.createLinearGradient(0, 0, 0, height);
+if (activeChaos && activeChaos.id === 'GRAVITY_FLIP') { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(1, '#db2777'); }
+else if (cycle > 0.45) { grad.addColorStop(0, '#0284c7'); grad.addColorStop(0.6, '#38bdf8'); grad.addColorStop(1, '#bae6fd'); }
+else { grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.6, '#1e1b4b'); grad.addColorStop(1, '#7c2d12'); }
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+if (cycle <= 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (const s of stars) { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); } }
+for (const c of bgClouds) { ctx.fillStyle = rgba(255,255,255,${c.alpha}); ctx.beginPath(); ctx.arc(c.x, c.y, 26 * c.scale, 0, Math.PI * 2); ctx.arc(c.x + 24 * c.scale, c.y - 8 * c.scale, 22 * c.scale, 0, Math.PI * 2); ctx.arc(c.x + 48 * c.scale, c.y, 24 * c.scale, 0, Math.PI * 2); ctx.fill(); }
+}
+​function drawPlane() {
+if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) return;
+ctx.save(); ctx.translate(plane.x, plane.y); const scale = plane.radius / plane.baseRadius; ctx.scale(scale, scale); ctx.rotate(plane.angle);
+ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.moveTo(-22, -4); ctx.lineTo(-30, -20); ctx.lineTo(-10, -6); ctx.closePath(); ctx.fill();
+ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#b45309'; ctx.stroke();
+ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(8, -5, 9, 6, 0.2, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(10, 2); ctx.lineTo(-8, 18); ctx.lineTo(-14, 15); ctx.closePath(); ctx.fill();
+ctx.fillStyle = '#e2e8f0'; const propH = 14 + Math.sin(performance.now() * 0.08) * 10; ctx.fillRect(25, -propH, 3, propH * 2); ctx.restore();
+}
+​function drawPlaneEntities() {
+for (const r of rings) { ctx.save(); ctx.strokeStyle = r.passed ? '#4ade80' : '#f0abfc'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(r.x, r.y, 12, r.radius, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+for (const p of pickups) { ctx.font = '28px sans-serif'; ctx.fillText(p.type === 'CHAI' ? '☕' : '🥟', p.x, p.y + Math.sin(p.bob) * 8); }
+for (const o of obstacles) {
+ctx.save(); ctx.translate(o.x, o.y);
+if (o.type === 'AUTO') { ctx.fillStyle = '#facc15'; ctx.fillRect(-20, -14, 38, 26); ctx.fillStyle = '#16a34a'; ctx.fillRect(-20, 0, 38, 12); ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(-10, 14, 6, 0, Math.PI * 2); ctx.arc(10, 14, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -10, 14, 9); }
+else if (o.type === 'UFO') { ctx.font = '34px sans-serif'; ctx.fillText('🛸', 0, 0); }
+else { ctx.font = '38px sans-serif'; ctx.fillText('⛈️', 0, 0); }
+ctx.restore();
+}
+for (const b of bullets) { ctx.fillStyle = b.superShot ? '#38bdf8' : '#ef4444'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.superShot ? 14 : 10, b.superShot ? 6 : 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#22c55e'; ctx.fillRect(b.x - 12, b.y - 2, 4, 4); }
+}
+​function drawYoddhaScene() {
+const grad = ctx.createLinearGradient(0, 0, 0, height); grad.addColorStop(0, '#090d16'); grad.addColorStop(0.55, gameMode === 'PDFQUIZ' ? '#4a044e' : '#3b0764'); grad.addColorStop(1, '#9a3412');
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+const groundY = height * 0.74; ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, width, height - groundY); ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, groundY, width, 3);
+const now = performance.now() * 0.004; const heroX = width * 0.24 + (yoddhaAnim.slashTimer > 0 ? 45 : 0); const heroY = groundY - 36 + Math.sin(now) * 3;
+const enemyX = width * 0.75 + (yoddhaAnim.enemyHitTimer > 0 ? 18 : 0); const enemyY = groundY - 40 + Math.cos(now * 1.2) * 4;
+ctx.save(); ctx.translate(heroX, heroY); if (yoddhaAnim.heroHitTimer > 0) ctx.globalAlpha = 0.6;
+ctx.fillStyle = '#38bdf8'; ctx.fillRect(-14, -14, 28, 36); ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(0, -24, 13, 0, Math.PI * 2); ctx.fill();
+ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛡️', -22, 4); ctx.fillText('⚔️', 26, -6); ctx.restore();
+ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(gameMode === 'PDFQUIZ' ? 'QUIZ YODDHA' : 'CODE YODDHA', heroX, groundY + 22);
+const waves = getActiveWaves(); const wave = waves[Math.min(yoddhaWaveIdx, waves.length - 1)];
+ctx.save(); ctx.translate(enemyX, enemyY); if (yoddhaAnim.enemyHitTimer > 0) { ctx.globalAlpha = 0.5; ctx.rotate(0.25); }
+ctx.font = '56px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wave.enemyIcon, 0, -4); ctx.restore();
+ctx.fillStyle = '#fda4af'; ctx.font = 'bold 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(wave.enemyName.toUpperCase(), enemyX, groundY + 22);
+if (yoddhaAnim.slashTimer > 0) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(heroX + 25, heroY - 10); ctx.lineTo(enemyX - 20, enemyY); ctx.stroke(); }
+}
+​function drawRunnerScene() {
+const grad = ctx.createLinearGradient(0, 0, 0, height); grad.addColorStop(0, '#022c22'); grad.addColorStop(0.6, '#0f172a'); grad.addColorStop(1, '#1e293b');
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+const groundY = height * 0.76; ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY, width, height - groundY); ctx.fillStyle = '#10b981'; ctx.fillRect(0, groundY, width, 4);
+const heroX = width * 0.16; const heroY = groundY - 30 + runnerHeroYOffset;
+ctx.font = '42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🥷', heroX, heroY);
+if (runnerDashTimer > 0) { ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(heroX + 20, heroY); ctx.lineTo(runnerSlashTargetX, groundY - 32); ctx.stroke(); }
+for (const e of runnerEnemies) {
+const ey = groundY - 32; ctx.save(); ctx.translate(e.x, ey); ctx.font = '42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.icon, 0, 0);
+ctx.font = 'bold 15px JetBrains Mono, monospace'; const tw = ctx.measureText(e.word).width + 18;
+ctx.fillStyle = 'rgba(15, 23, 42, 0.92)'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-tw / 2, -56, tw, 26, 8); ctx.fill(); ctx.stroke();
+ctx.fillStyle = '#fde047'; ctx.fillText(e.word, 0, -42); ctx.restore();
+}
+}
+​function drawIsoBox(u1, v1, u2, v2, zBottom, zTop, topCol, leftCol, rightCol, strokeCol) {
+const p00 = iso3D(u1, v1, zTop); const p10 = iso3D(u2, v1, zTop);
+const p11 = iso3D(u2, v2, zTop); const p01 = iso3D(u1, v2, zTop);
+const b10 = iso3D(u2, v1, zBottom); const b11 = iso3D(u2, v2, zBottom); const b01 = iso3D(u1, v2, zBottom);
+​// Left-front face
+ctx.fillStyle = leftCol;
+ctx.beginPath(); ctx.moveTo(p01.x, p01.y); ctx.lineTo(p11.x, p11.y); ctx.lineTo(b11.x, b11.y); ctx.lineTo(b01.x, b01.y); ctx.closePath(); ctx.fill();
+// Right-front face
+ctx.fillStyle = rightCol;
+ctx.beginPath(); ctx.moveTo(p10.x, p10.y); ctx.lineTo(p11.x, p11.y); ctx.lineTo(b11.x, b11.y); ctx.lineTo(b10.x, b10.y); ctx.closePath(); ctx.fill();
+// Top face
+ctx.fillStyle = topCol;
+ctx.beginPath(); ctx.moveTo(p00.x, p00.y); ctx.lineTo(p10.x, p10.y); ctx.lineTo(p11.x, p11.y); ctx.lineTo(p01.x, p01.y); ctx.closePath(); ctx.fill();
+if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 1.6; ctx.stroke(); }
+}
+​function drawElectroBoard() {
+const grad = ctx.createRadialGradient(width * 0.4, height * 0.5, 40, width * 0.5, height * 0.5, width * 0.7);
+grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, '#020617');
+ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+​const pcbTop = electroCategory === 'MOBILE' ? '#1e1b4b' : electroCategory === 'SOFTWARE' ? '#1e293b' : '#064e3b';
+const pcbLeft = electroCategory === 'MOBILE' ? '#312e81' : '#065f46';
+const pcbRight = '#022c22';
+// 3D Motherboard Base Slab
+drawIsoBox(0.06, 0.08, 0.94, 0.92, -0.07, 0.0, pcbTop, pcbLeft, pcbRight, '#10b981');
+​// 3D Copper Circuit Traces between slots
+const tracePaths = [
+[{ u: 0.22, v: 0.40 }, { u: 0.48, v: 0.40 }],
+[{ u: 0.48, v: 0.40 }, { u: 0.72, v: 0.40 }],
+[{ u: 0.48, v: 0.40 }, { u: 0.33, v: 0.74 }],
+[{ u: 0.48, v: 0.40 }, { u: 0.66, v: 0.74 }]
+];
+const spec = getLevelSpec(electroLevel);
+const activeFlow = electroPowerOn && electroVoltage >= 3 && electroSlots.some((s) => s.installed);
+​for (let pi = 0; pi < tracePaths.length; pi++) {
+const a = iso3D(tracePaths[pi][0].u, tracePaths[pi][0].v, 0.005);
+const b = iso3D(tracePaths[pi][1].u, tracePaths[pi][1].v, 0.005);
+ctx.strokeStyle = activeFlow ? '#38bdf8' : '#d97706';
+ctx.lineWidth = activeFlow ? 4 : 3;
+ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+​// Live 3D Lightning Pulse along circuit
+if (activeFlow && Math.random() < 0.35) {
+const mx = (a.x + b.x) / 2 + (Math.random() - 0.5) * 10;
+const my = (a.y + b.y) / 2 + (Math.random() - 0.5) * 10;
+ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
+ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mx, my); ctx.lineTo(b.x, b.y); ctx.stroke();
+}
+}
+​// Flowing Electrons (e-) along 3D traces
+if (activeFlow) {
+for (const el of electroElectrons) {
+const seg = tracePaths[el.pathIdx % tracePaths.length];
+const eu = seg[0].u + (seg[1].u - seg[0].u) * el.t;
+const ev = seg[0].v + (seg[1].v - seg[0].v) * el.t;
+const ep = iso3D(eu, ev, 0.015);
+ctx.fillStyle = '#38bdf8';
+ctx.beginPath(); ctx.arc(ep.x, ep.y, 4.2, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#ffffff';
+ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ctx.fillText('e⁻', ep.x, ep.y - 8);
+}
+}
+​// 3D Electron Storage Capacitor / Battery Bank (top-right corner of board)
+const chargeH = 0.02 + (electroStoredCharge / 100) * 0.16;
+drawIsoBox(0.80, 0.12, 0.90, 0.28, 0.0, 0.18, 'rgba(15,23,42,0.55)', 'rgba(30,41,59,0.7)', 'rgba(15,23,42,0.8)', '#38bdf8');
+if (electroStoredCharge > 1) {
+drawIsoBox(0.81, 0.13, 0.89, 0.27, 0.0, chargeH, '#22d3ee', '#0284c7', '#0369a1', '#bae6fd');
+}
+const capLbl = iso3D(0.85, 0.20, 0.23);
+ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 10px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+ctx.fillText(🔋 e⁻ Stored: ${Math.round(electroStoredCharge)}%, capLbl.x, capLbl.y);
+​// Draw 3D Hardware Slots & Installed 3D Components
+for (const s of electroSlots) {
+const u1 = s.rx; const v1 = s.ry; const u2 = s.rx + s.rw; const v2 = s.ry + s.rh;
+if (s.installed) {
+const compTop = electroPowerOn ? '#0284c7' : '#0f766e';
+drawIsoBox(u1, v1, u2, v2, 0.0, 0.13, compTop, '#1e293b', '#0f172a', '#38bdf8');
+} else {
+drawIsoBox(u1, v1, u2, v2, 0.0, 0.025, 'rgba(15,23,42,0.88)', '#334155', '#1e293b', '#f59e0b');
+}
+​const c = iso3D(u1 + s.rw * 0.5, v1 + s.rh * 0.5, s.installed ? 0.16 : 0.04);
+ctx.save();
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+if (s.installed) {
+if ((s.id === 'FAN' || s.id === 'BOOT') && electroPowerOn && electroVoltage >= 3 && electroVoltage <= spec.maxSafeVolt) {
+ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(electroFanAngle);
+ctx.font = '26px sans-serif'; ctx.fillText(s.icon, 0, 0); ctx.restore();
+} else {
+ctx.font = '26px sans-serif'; ctx.fillText(s.icon, c.x, c.y);
+}
+ctx.fillStyle = '#4ade80'; ctx.font = 'bold 10px Inter, sans-serif';
+const badges = (s.tightened ? '🪛' : '') + (s.soldered ? '🔥' : '') + (s.thermaled ? '🔬' : '');
+ctx.fillText(✅ ${s.name} ${badges}, c.x, c.y + 18);
+} else {
+ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px JetBrains Mono, monospace';
+ctx.fillText(s.label, c.x, c.y - 4);
+ctx.fillStyle = '#94a3b8'; ctx.font = '9px Inter, sans-serif';
+ctx.fillText('Click 3D Slot', c.x, c.y + 9);
+}
+ctx.restore();
+}
+}
+​function drawParticles() {
+for (const pt of particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill(); }
+ctx.globalAlpha = 1;
+}
+​function draw() {
+ctx.save();
+if (shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+if (gameMode === 'PLANE') { drawSky(); drawPlaneEntities(); drawPlane(); }
+else if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') drawYoddhaScene();
+else if (gameMode === 'RUNNER') drawRunnerScene();
+else if (gameMode === 'ELECTRO') drawElectroBoard();
+else if (gameMode === 'PUZZLE') drawPuzzleScene();
+else if (gameMode === 'WORLD') drawWorldScene();
+else drawBlitzScene();
+drawParticles();
+ctx.restore();
+}
+​function loop(now) {
+if (state !== 'PLAYING') return;
+const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+if (gameMode === 'PLANE') updatePlaneMode(dt);
+else if (gameMode === 'YODDHA' || gameMode === 'PDFQUIZ') updateYoddhaMode(dt);
+else if (gameMode === 'RUNNER') updateRunnerMode(dt);
+else if (gameMode === 'ELECTRO') updateElectroMode(dt);
+else if (gameMode === 'BLITZ') updateBlitzMode(dt);
+else { if (worldHitTimer > 0) worldHitTimer -= dt; updateParticles(dt); }
+draw();
+if (state === 'PLAYING') rafId = requestAnimationFrame(loop);
+}
+​window.addEventListener('resize', resizeCanvas);
+​window.addEventListener('keydown', (e) => {
+if (document.activeElement === liveAiInput) { if (e.code === 'Enter') { e.preventDefault(); handleLiveAiSend(false); } return; }
+if (document.activeElement === codeInput) { if (e.code === 'Enter') { e.preventDefault(); submitYoddhaCode(); } return; }
+if (document.activeElement === planeVocabInput) { if (e.code === 'Enter') { e.preventDefault(); checkPlaneVocabSubmit(); } return; }
+if (document.activeElement === worldInput) { if (e.code === 'Enter') { e.preventDefault(); submitWorldEnglish(); } return; }
+if (document.activeElement === blitzInput) return;
+if (document.activeElement === runnerInput) { if (e.code === 'Space' && runnerHeroYOffset === 0) { e.preventDefault(); runnerHeroVy = -420; } return; }
+if (document.activeElement === pdfTextInput) return;
+​if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.nitro = true;
+if (e.code === 'KeyF' || e.code === 'Enter') keys.fire = true;
+if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'PLAYING') pauseGame(); else if (state === 'PAUSED') resumeGame(); }
+});
+​window.addEventListener('keyup', (e) => {
+if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.nitro = false;
+if (e.code === 'KeyF' || e.code === 'Enter') keys.fire = false;
+});
+​canvas.addEventListener('pointerdown', (e) => {
+if (state !== 'PLAYING') return;
+const rect = canvas.getBoundingClientRect();
+if (gameMode === 'PLANE') { keys.pointerDown = true; pointerY = e.clientY; }
+else if (gameMode === 'ELECTRO') handleElectroCanvasClick(e.clientX - rect.left, e.clientY - rect.top);
+else if (gameMode === 'PUZZLE') handlePuzzleCanvasClick(e.clientX - rect.left, e.clientY - rect.top);
+else if (gameMode === 'BLITZ') handleBlitzClick(e.clientX - rect.left, e.clientY - rect.top);
+});
+window.addEventListener('pointermove', (e) => { if (keys.pointerDown) pointerY = e.clientY; });
+window.addEventListener('pointerup', () => { keys.pointerDown = false; pointerY = null; });
+​function bindHold(el, keyName) {
+el.addEventListener('pointerdown', (e) => { e.stopPropagation(); keys[keyName] = true; });
+el.addEventListener('pointerup', () => { keys[keyName] = false; });
+el.addEventListener('pointerleave', () => { keys[keyName] = false; });
+el.addEventListener('pointercancel', () => { keys[keyName] = false; });
+}
+bindHold(btnUp, 'up'); bindHold(btnDown, 'down'); bindHold(btnFire, 'fire'); bindHold(btnNitro, 'nitro');
+​tabPlane.addEventListener('click', () => switchMenuTab('PLANE'));
+tabYoddha.addEventListener('click', () => switchMenuTab('YODDHA'));
+tabRunner.addEventListener('click', () => switchMenuTab('RUNNER'));
+tabPdfQuiz.addEventListener('click', () => switchMenuTab('PDFQUIZ'));
+tabElectro.addEventListener('click', () => switchMenuTab('ELECTRO'));
+tabPuzzle.addEventListener('click', () => switchMenuTab('PUZZLE'));
+tabWorld.addEventListener('click', () => switchMenuTab('WORLD'));
+tabBlitz.addEventListener('click', () => switchMenuTab('BLITZ'));
+​liveAiFab.addEventListener('click', () => { liveAiDrawer.classList.toggle('hidden'); if (!liveAiDrawer.classList.contains('hidden')) liveAiInput.focus(); });
+closeLiveAiBtn.addEventListener('click', () => liveAiDrawer.classList.add('hidden'));
+liveAiHintBtn.addEventListener('click', () => appendLiveAiMsg('AI', getContextLiveHint(), 'text-amber-200'));
+liveAiTransBtn.addEventListener('click', () => handleLiveAiSend(true));
+liveAiSendBtn.addEventListener('click', () => handleLiveAiSend(false));
+​blitzInput.addEventListener('input', checkBlitzWord);
+​electroCatBtns.forEach((btn) => btn.addEventListener('click', () => {
+electroCategory = btn.dataset.cat;
+electroCatBtns.forEach((b) => { b.className = b.dataset.cat === electroCategory ? 'electro-cat rounded-lg bg-sky-600 text-white px-2.5 py-1 text-xs font-bold transition' : 'electro-cat rounded-lg bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold transition'; });
+resetElectroBoard(true);
+}));
+electroToolBtns.forEach((btn) => btn.addEventListener('click', () => selectElectroTool(btn.dataset.tool)));
+voltSlider.addEventListener('input', () => { electroVoltage = parseInt(voltSlider.value, 10); voltVal.textContent = ${electroVoltage}V; });
+ampSlider.addEventListener('input', () => { electroCurrent = parseFloat(ampSlider.value); ampVal.textContent = ${electroCurrent}A; });
+electroPowerBtn.addEventListener('click', toggleElectroPower);
+electroResetBtn.addEventListener('click', () => resetElectroBoard(true));
+electroNextLvlBtn.addEventListener('click', () => { electroLevel += 1; resetElectroBoard(true); });
+​puzzlePhotoInput.addEventListener('change', (e) => {
+const file = e.target.files && e.target.files[0]; if (!file) return;
+const img = new Image(); img.onload = () => { puzzleCustomImg = img; draw(); }; img.src = URL.createObjectURL(file);
+});
+puzzleClearBtn.addEventListener('click', () => { puzzleAnswerChunks.forEach((c) => { c.used = false; }); puzzleChosenChunks = []; puzzleSolvedAnswer = false; renderPuzzleAnswerUI(); });
+puzzleNextBtn.addEventListener('click', () => initPuzzleLevel(puzzleLevel + 1));
+​worldLocBtns.forEach((btn) => btn.addEventListener('click', () => initWorldScene(btn.dataset.world)));
+worldRoleSelect.addEventListener('change', () => { worldRole = worldRoleSelect.value; worldFeedback.textContent = Role badla gaya: ${worldRole}.; });
+worldSendBtn.addEventListener('click', submitWorldEnglish);
+worldNextBtn.addEventListener('click', () => { const order = ['STATION', 'ARENA', 'MARKET']; initWorldScene(order[(order.indexOf(worldLoc) + 1) % order.length]); });
+​openFabBtn.addEventListener('click', () => { showFabTab('CPU'); fabricationModal.classList.remove('hidden'); });
+closeFabBtn.addEventListener('click', () => fabricationModal.classList.add('hidden'));
+fabTabBtns.forEach((btn) => btn.addEventListener('click', () => showFabTab(btn.dataset.fab)));
+​pdfFileInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) handlePdfFileUpload(e.target.files[0]); });
+convertPdfBtn.addEventListener('click', () => {
+const waves = buildWavesFromText(pdfTextInput.value);
+if (waves.length > 0) { customPdfWaves = waves; pdfQCount.textContent = ✅ ${waves.length} Questions Ready!; sfxPickup(); }
+else pdfQCount.textContent = '⚠️ Kam se kam 1 Q&A ya sentence likhein!';
+});
+​planeVocabInput.addEventListener('input', checkPlaneVocabSubmit);
+planeVocabBtn.addEventListener('click', checkPlaneVocabSubmit);
+runCodeBtn.addEventListener('click', submitYoddhaCode);
+hintBtn.addEventListener('click', () => hintBox.classList.toggle('hidden'));
+aiGuideBtn.addEventListener('click', () => aiAssistantBox.classList.toggle('hidden'));
+​learnMoreBtn.addEventListener('click', () => {
+aiDeepDive.classList.remove('hidden');
+if (yoddhaLearnClaimedWave !== yoddhaWaveIdx) {
+yoddhaLearnClaimedWave = yoddhaWaveIdx; score += 30; hp = Math.min(maxHp, hp + 1); sfxPickup();
+learnMoreBtn.textContent = '✅ Learned! (+30 Pts & +1 ❤️)'; learnMoreBtn.disabled = true; updateHud();
+}
+});
+​postgameLearnBtn.addEventListener('click', () => {
+score += 50; finalScoreEl.textContent = Math.floor(score); sfxPickup();
+postgameLearnBtn.textContent = '✅ +50 Bonus Added!'; postgameLearnBtn.disabled = true; updateHud();
+});
+​runnerInput.addEventListener('input', checkRunnerWord);
+runnerJumpBtn.addEventListener('click', () => { if (runnerHeroYOffset === 0) runnerHeroVy = -420; runnerInput.focus(); });
+​muteBtn.addEventListener('click', () => { isMuted = !isMuted; muteBtn.textContent = isMuted ? '🔇 Muted' : '🔊 Sound'; });
+pauseBtn.addEventListener('click', () => { if (state === 'PLAYING') pauseGame(); else if (state === 'PAUSED') resumeGame(); });
+startBtn.addEventListener('click', startGame);
+resumeBtn.addEventListener('click', resumeGame);
+​window.onload = () => { resizeCanvas(); draw(); };
+})();
+</script>
+</body>
+</html>
